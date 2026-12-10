@@ -87,11 +87,29 @@ extra XGBoost features didn't help.
 | 2025-26 | 1,231 (incl. Cup final) | 91 |
 | 2026-27 (to Dec 9) | 342 | — |
 
+## Player box scores: 2024-25, 2025-26, 2026-27 so far (in the repo)
+
+`data/player_box_scores_bref.csv` has one row per player per game (64,539 rows), downloaded from Basketball-Reference
+with `python scripts/pull_bref.py --players 2025 2026 2027` and flattened by `scripts/export_bref_players.py`.
+Columns: `season, date, game_type, team, opponent, home, won, slug, name, min, pts, reb, ast, fgm, fga, fg3m, fg3a,
+ftm, fta, oreb, dreb, stl, blk, tov, pf, plus_minus, game_score`. `slug` is Basketball-Reference's player id.
+
+| Season | Regular season | Postseason |
+|---|---|---|
+| 2024-25 | 26,331 rows (569 players) | 1,934 rows (266 players) |
+| 2025-26 | 26,669 rows (582 players) | 2,047 rows (276 players) |
+| 2026-27 (to Dec 9) | 7,558 rows (492 players) | — |
+
+**Cross-checked against ESPN.** These are matched by date and name with the ESPN play-by-play quarters below,
+summed per game: 64,311 of 64,523 player-games match. They agree on points 99.92%, 3-pointers 99.99%,
+assists 99.68%, rebounds 99.24%, steals 99.52%, blocks 99.71%, turnovers 99.71%, and minutes (within 1)
+99.89%. Unmatched rows are name spellings, such as "Ron Holland" vs ESPN's full name.
+
 ## Per-quarter player stats: 2024-25, 2025-26, 2026-27 so far (in the repo)
 
 `data/player_quarters_<season>.csv.gz` has one row per player per quarter (OT periods are 5, 6, …) for every game,
 including the NBA Cup, play-in and playoffs. It's built from ESPN play-by-play by `engine/quarters.py`. Columns:
-`date, game_id, game_type, team, athlete_id, name, period, min, pts, fgm, fga, fg3m, fg3a, ftm, fta, oreb, dreb,
+`date` (US Eastern game date), `game_id, game_type, team, athlete_id, name, period, min, pts, fgm, fga, fg3m, fg3a, ftm, fta, oreb, dreb,
 reb, ast, stl, blk, tov, pf`. `athlete_id` is ESPN's id, the same one the app uses.
 
 | Season | Games | Player-quarter rows |

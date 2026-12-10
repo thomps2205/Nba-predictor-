@@ -64,7 +64,8 @@ def season(year: int) -> None:
         try:
             s = fetch(year, gid)
             r = quarters.parse_game(s)
-            return gid, typ, s["header"]["competitions"][0]["date"][:10], r, quarters.validate(s, r)
+            tip = pd.Timestamp(s["header"]["competitions"][0]["date"]).tz_convert("America/New_York")
+            return gid, typ, tip.date().isoformat(), r, quarters.validate(s, r)     # NBA game dates are US Eastern
         except Exception as e:  # noqa: BLE001
             return gid, typ, None, None, f"{type(e).__name__}: {e}"
 
