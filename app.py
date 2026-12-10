@@ -2745,6 +2745,13 @@ max(60%, 10 ÷ (games + 10)), more early in the season. Back-to-backs and injuri
 backtest the blend beat the scoring model alone (log loss 0.616 vs 0.629). The "Elo" pill on each game shows
 Elo's own pick.
 
+**NBA stats model** — A boosted-tree model (trained offline on every regular-season game since 2010-11) reads each
+team's season averages from ESPN (shooting, threes, free throws, rebounds, assists, turnovers…), points allowed,
+win %, last-10 margin, days of rest and both Elo ratings. It supplies 25% of the final win chance; the Elo blend
+supplies 75%, and the spread is moved to match. On 2018-19 to now (9,859 games it never trained or was tuned on)
+that mix lowered log loss from 0.6246 to 0.6231 — small, but better on every one of 2,000 resamples. The "Stats"
+pill shows its own pick.
+
 **NFL** — Points for/against model with home field. Props: weighted last-8 yards / receptions × opponent points
 allowed and the team's implied total.
 

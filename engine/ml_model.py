@@ -9,19 +9,31 @@ from __future__ import annotations
 
 import json
 import math
+import struct
 from functools import lru_cache
 from pathlib import Path
 
 MODEL_PATH = Path(__file__).with_name("data") / "ml_model.json"
 
 
+def f32(v: float) -> float:
+    """Round to float32, as xgboost does with features and split thresholds before comparing them."""
+    return struct.unpack("f", struct.pack("f", v))[0] if v == v else v
+
+
 @lru_cache(maxsize=2)
 def load(path: str = str(MODEL_PATH)) -> dict | None:
     p = Path(path)
-    return json.loads(p.read_text()) if p.exists() else None
+    if not p.exists():
+        return None
+    model = json.loads(p.read_text())
+    for t in model["trees"]:
+        t[3] = [f32(v) for v in t[3]]
+    return model
 
 
 def margin(model: dict, x: list[float]) -> float:
+    x = [f32(v) for v in x]
     total = model["base_margin"]
     for left, right, feat, thr, dleft, value in model["trees"]:
         i = 0

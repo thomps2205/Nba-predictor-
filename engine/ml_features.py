@@ -20,6 +20,10 @@ TEAM_FEATURES = BOX + SCHED + DERIVED
 FEATURE_NAMES = [f"home_{f}" for f in TEAM_FEATURES] + [f"away_{f}" for f in TEAM_FEATURES] + \
                 [f"diff_{f}" for f in TEAM_FEATURES]
 NAN = float("nan")
+# ESPN's team turnovers are player turnovers only; NBA.com and Basketball-Reference (the training data) also count
+# team turnovers (shot-clock, 5-second...). Measured on all 30 teams, 2026-27 through Dec 9: ESPN is 0.79/game
+# lower (sd 0.19), so live values get this added.
+ESPN_TEAM_TOV = 0.79
 MAX_REST = 4
 # ESPN team statistics keys (lower-cased by espn._team_stat_map) -> BOX names
 ESPN_KEYS = {"pts": "avgpoints", "fgm": "avgfieldgoalsmade", "fga": "avgfieldgoalsattempted",
@@ -57,6 +61,8 @@ def game_vector(home: dict, away: dict) -> list[float]:
 def from_espn(stat_map: dict, profile: dict, slate_day) -> dict:
     """Live: ESPN team statistics (espn._team_stat_map output) + the app's team profile (teams.team_profile)."""
     box = {k: stat_map.get(v) for k, v in ESPN_KEYS.items()}
+    if box.get("tov") is not None:
+        box["tov"] += ESPN_TEAM_TOV
     gp = profile.get("gp", 0)
     wl = profile.get("w", 0) + profile.get("l", 0)
     log = profile.get("log") or []                       # newest first

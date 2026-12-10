@@ -70,3 +70,34 @@ Each cell is accuracy / log loss, and lower log loss is better. Their published 
 it isn't typical. Over 11 seasons the Elo blend beats their model, with XGBoost ahead only in the last two
 seasons. A 50/50 average is never meaningfully worse than either model and is best overall. Adding our Elo as
 extra XGBoost features didn't help.
+
+## NBA stats model (live, 25% of the win probability)
+
+`python scripts/pull_bref.py 2025 2026 2027` downloads team box scores for 2024-25 onward into `data/bref/`
+(~480 requests, ~40 min, spaced for Basketball-Reference's rate limit). Then `python scripts/train_ml.py --elo-features`
+backtests and exports `engine/data/ml_model.json`.
+
+* **Features** (`engine/ml_features.py`, shared by training and the app): season-to-date per-game box-score averages,
+  points allowed, win %, last-10 margin, rest days, shooting/turnover/free-throw rates, possessions and ratings for
+  each team, their differences, and both pre-game Elo ratings. 90 inputs in all.
+* **Train and serve agree:** for all 30 teams this season, ESPN's live inputs match those built from
+  Basketball-Reference box scores. The one difference is turnovers. ESPN counts only player turnovers, so the app
+  adds a measured 0.79 per game, and after that the average gap is 0.00.
+* **Protocol:** walk-forward by season with early stopping. Settings and the 25% weight were chosen on 2013-14 to
+  2017-18 only.
+
+| Clean test 2018-19 – 2026-27 (9,859 games) | Accuracy | Log loss | Brier |
+|---|---|---|---|
+| Elo blend (before) | 65.0% | 0.6246 | 0.2176 |
+| XGBoost, box-score stats only | 64.9% | 0.6299 | 0.2198 |
+| XGBoost with Elo inputs | 65.4% | 0.6228 | 0.2167 |
+| **Live: 25% XGBoost + 75% Elo blend** | 65.1% | **0.6231** | 0.2169 |
+
+The live mix beats the Elo blend on log loss in every one of 2,000 bootstrap resamples of game days (95% interval
+for the gain: 0.0009 to 0.0020). A 50/50 mix scored slightly better on the test seasons (0.6223), but that weight
+was picked after seeing those seasons, so the pre-chosen 25% stays.
+
+* **Running the model:** `engine/ml_model.py` evaluates the exported trees in plain Python (70 KB file, no xgboost
+  in the app). `tests/test_ml_model.py` checks it against xgboost's own predictions on real rows with missing
+  values. It compares in float32, as xgboost does.
+* **Retrain each summer** (or whenever): re-run both scripts. `pull_bref.py` only fetches days it doesn't have yet.
