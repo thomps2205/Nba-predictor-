@@ -9,3 +9,4 @@ __pycache__/
 !/data/team_box_scores_bref.csv
 !/data/player_box_scores_bref.csv
 /data/espn_pbp/
+/board/data.json

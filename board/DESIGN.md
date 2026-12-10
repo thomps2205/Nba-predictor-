@@ -207,3 +207,9 @@ None.
 | < 600px | KPI 2×2, cards 1-up with 12px padding, nav strip scrolls sideways, prop tables in their own horizontal scroller, body 15px |
 
 Touch targets are at least 44×44px. Spotlight hover is off on touch devices. Nothing may overflow sideways at 360px.
+
+## 10. Prop research view (added)
+
+The default view, modelled on prop-research tools: player header with line stepper (book line, estimated line, or alt line), market tabs (12 markets incl. combos), window segmented control (L5 / L10 / L20 / H2H / Season), hit-rate summary, a bar chart of every game in the window against a dashed line (green = over, red = under, combo markets stacked by component with values inside), supporting averages, and a side panel with Matchup (opponent allowances and rank by position group), Injuries (both teams), and Insights (model projection and chance, streaks, home/away, minutes trend, H2H, injury boost).
+Below it, a Prop finder table with search, game filter and sort, and hit-rate cells tinted on a five-step green-to-red scale (`.h0`–`.h4`). Tapping a row loads that player into the view above.
+Views switch on the URL hash (#research, #boosts, #games, #props, #model), and only one is shown at a time. Data loads from `data.json`, with a loading line shown first.

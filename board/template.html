@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NBA model board</title>
-<meta name="claude:search" content="A dark, instrument-panel style NBA dashboard for one night's games, with an injury boosts tab listing players whose minutes rise because teammates are out and their chance of reaching stat milestones. Each game card shows model and Vegas win chances as split bars, spread and total in a compact grid, and an expandable table of player prop projections against the posted lines. It also has a prop leans table with market tabs, an Elo ladder and the model's record against the betting market.">
+<meta name="claude:search" content="A dark NBA prop research dashboard for one night of games. Pick a player and a market to see a bar chart of recent games against the line with hit rates for the last 5, 10 and 20 games, head-to-head and season, plus matchup defense ranks, injuries and model insights; a prop finder table ranks players by hit rate. Other views cover injury-boosted milestone props, game predictions against Vegas, prop leans and the model record.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=Fira+Code:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -16,7 +16,7 @@
   --border:rgba(255,255,255,0.08);--border-hover:rgba(0,212,255,0.45);
   --text:#F0F0F0;--text-secondary:#B4B4BC;--text-tertiary:#8B8B8B;
   --accent:#00D4FF;--accent-hover:#5BE4FF;--accent-2:#8B5CF6;--vegas:#E6E6EA;--vegas-dim:#2A2A33;--accent-dim:#0E3A47;
-  --bg-rgb:11,11,15;--accent-rgb:0,212,255;--accent-2-rgb:139,92,246;--warn-rgb:255,181,71;
+  --bg-rgb:11,11,15;--success-rgb:34,211,155;--error-rgb:255,84,112;--accent-rgb:0,212,255;--accent-2-rgb:139,92,246;--warn-rgb:255,181,71;
   --success:#22D39B;--error:#FF5470;--warning:#FFB547;
   --font-head:"Space Grotesk",system-ui,sans-serif;--font-body:"Inter",system-ui,sans-serif;--font-mono:"Fira Code",ui-monospace,monospace;
   color-scheme:dark}
@@ -140,6 +140,83 @@ tr.out{opacity:.4}
 .rung.long{border-color:rgba(var(--accent-2-rgb),.55)}
 .rung.long .num{color:var(--accent-2)}
 @media(max-width:599px){.br{grid-template-columns:minmax(0,1fr)}.bh,.br{padding:12px}}
+/* views + prop research */
+.view[hidden]{display:none}
+.rs{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;margin-top:20px;align-items:start}
+.rmain{padding:16px;display:grid;gap:12px}
+.rhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 16px;align-items:flex-start}
+.pname{font:700 1.375rem/1.15 var(--font-head);letter-spacing:-.01em}
+.pmeta{font-size:.8125rem;color:var(--text-tertiary);margin-top:2px}
+.pmeta b{color:var(--text-secondary);font-weight:500}
+.pmk{font:500 .9375rem var(--font-body);color:var(--text-secondary);margin-top:6px}
+.pmk strong{color:var(--accent);font-family:var(--font-mono);font-weight:500}
+.stat{display:inline-block;font:500 .6875rem var(--font-body);padding:2px 8px;border-radius:999px;border:1px solid var(--border);color:var(--text-tertiary);margin-left:6px;vertical-align:middle}
+.stat.q{border-color:rgba(var(--warn-rgb),.5);color:var(--warning)}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper .btn{min-width:44px;padding:0;font-size:1.125rem}
+.stepper .lv{font:500 1.125rem var(--font-mono);min-width:4.2em;text-align:center}
+.stepper .ls{font-size:.6875rem;color:var(--text-tertiary);display:block;text-align:center}
+.mtabs{display:flex;gap:2px;border-bottom:1px solid var(--border);scrollbar-width:none}
+.mt{flex:none;font:600 .8125rem var(--font-body);color:var(--text-tertiary);background:none;border:0;border-bottom:2px solid transparent;min-height:44px;padding:0 12px;cursor:pointer}
+.mt:hover{color:var(--text)}
+.mt[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}
+.mt:focus-visible,.st:focus-visible,.wt:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.wtabs{display:flex;gap:4px;background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:4px}
+.wt{flex:1;font:600 .8125rem var(--font-body);color:var(--text-tertiary);background:none;border:0;border-radius:7px;min-height:40px;cursor:pointer}
+.wt:hover{color:var(--text)}
+.wt[aria-pressed=true]{background:var(--vegas);color:var(--bg)}
+.wt:disabled{opacity:.35;cursor:not-allowed}
+.hits{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.hits .big{font:500 1.75rem/1 var(--font-mono)}
+.hits .lbl{font-size:.75rem;color:var(--text-tertiary)}
+.hits .mini{font:500 .75rem var(--font-mono);color:var(--text-tertiary)}
+.good{color:var(--success)}.bad{color:var(--error)}
+#chartbox{position:relative;min-height:300px}
+#chart{position:absolute;inset:0;width:100%;height:100%}
+#chart text{font-family:var(--font-mono);font-size:11px;fill:var(--text-tertiary)}
+#chart .val{fill:var(--text);font-size:12px}
+#chart .seg{font-size:10px;fill:var(--bg)}
+.supp{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;border-top:1px solid var(--border);padding-top:12px}
+.supp div{font-size:.6875rem;color:var(--text-tertiary)}
+.supp b{display:block;font:500 .9375rem var(--font-mono);color:var(--text);margin:2px 0}
+.rside{padding:0;overflow:hidden;position:sticky;top:60px}
+.stabs{display:flex;border-bottom:1px solid var(--border);background:var(--surface-alt)}
+.st{flex:1;font:600 .8125rem var(--font-body);color:var(--text-tertiary);background:none;border:0;border-bottom:2px solid transparent;min-height:46px;cursor:pointer}
+.st:hover{color:var(--text)}
+.st[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}
+#sbody{padding:14px 16px;display:grid;gap:10px;max-height:70vh;overflow:auto}
+.dt{width:100%;font-size:.8125rem}
+.dt td,.dt th{padding:7px 4px}
+.rk{display:inline-block;min-width:2.4em;text-align:center;padding:2px 6px;border-radius:6px;font:500 .75rem var(--font-mono)}
+.rk.easy{background:rgba(var(--success-rgb),.15);color:var(--success)}
+.rk.hard{background:rgba(var(--error-rgb),.15);color:var(--error)}
+.rk.mid{background:var(--surface-hover);color:var(--text-secondary)}
+.pos{display:flex;gap:4px;flex-wrap:wrap}
+.pos .btn{min-height:36px;padding:0 12px;font-size:.75rem}
+.ij{display:grid;gap:2px;padding:8px 0;border-bottom:1px solid var(--border)}
+.ij b{font-weight:600;color:var(--text)}
+.ij span{font-size:.75rem;color:var(--text-tertiary)}
+.ins{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;font-size:.8125rem;color:var(--text-secondary);padding:6px 0;border-bottom:1px solid var(--border)}
+.ins svg{color:var(--accent);margin-top:2px}
+.ins b{color:var(--text);font-weight:600}
+.finder{margin-top:14px;padding:16px}
+.fhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.fhead h2{margin:0 auto 0 0}
+.fhead input,.fhead select{font:400 1rem var(--font-body);min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-alt);color:var(--text)}
+.fhead input{flex:1 1 220px}
+.fhead input:focus-visible,.fhead select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ft tbody tr{cursor:pointer}
+.ft tbody tr.sel{background:rgba(var(--accent-rgb),.08)}
+.ft td.hr{font:500 .75rem var(--font-mono)}
+.ft td.hr span{display:inline-block;min-width:3.4em;text-align:center;padding:3px 0;border-radius:5px}
+.h4{background:rgba(var(--success-rgb),.22);color:var(--success)}
+.h3{background:rgba(var(--success-rgb),.1);color:var(--success)}
+.h2{background:var(--surface-hover);color:var(--text-secondary)}
+.h1{background:rgba(var(--error-rgb),.1);color:var(--error)}
+.h0{background:rgba(var(--error-rgb),.22);color:var(--error)}
+.more{margin-top:10px}
+@media(max-width:999px){.rs{grid-template-columns:minmax(0,1fr)}.rside{position:static}#sbody{max-height:none}}
+@media(max-width:599px){.rmain,.finder{padding:12px}.pname{font-size:1.2rem}.hits .big{font-size:1.4rem}.ft th:nth-child(6),.ft td:nth-child(6),.ft th:nth-child(8),.ft td:nth-child(8){display:none}.ft td.hr span{min-width:2.9em}.ft th,.ft td{padding:6px 3px}.fhead select{flex:1 1 40%}#chartbox{min-height:240px}}
 /* elo + record */
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:14px}
 .panel{padding:16px}
@@ -161,16 +238,47 @@ footer{border-top:1px solid var(--border);margin-top:28px;padding:18px 0 28px}
 </style></head><body>
 <nav class="nav" aria-label="Sections"><div class="wrap">
   <b><i></i>NBA model board <span class="note" id="dt"></span></b>
-  <a href="#boosts">Injury boosts</a><a href="#games">Games</a><a href="#props">Prop leans</a><a href="#elo">Elo</a><a href="#record">Record</a>
+  <a href="#research">Props</a><a href="#boosts">Injury boosts</a><a href="#games">Games</a><a href="#props">Leans</a><a href="#model">Model</a>
 </div></nav>
 <main class="wrap">
+<p id="loading" class="note" style="padding:40px 0">Loading tonight's slate…</p>
+<section id="research" class="view" hidden>
+  <div class="rs">
+    <div class="card rmain">
+      <div class="rhead" id="rhead"></div>
+      <div class="mtabs scroll" id="mtabs" role="tablist" aria-label="Market"></div>
+      <div class="wtabs" id="wtabs" role="group" aria-label="Games window"></div>
+      <div class="hits" id="hits"></div>
+      <div class="fig" id="chartbox"><svg id="chart" role="img" aria-label="Game by game results against the line"></svg></div>
+      <div class="supp" id="supp"></div>
+    </div>
+    <aside class="card rside">
+      <div class="stabs" role="tablist" aria-label="Details"><button type="button" class="st" data-s="match" id="st-match">Matchup</button><button type="button" class="st" data-s="inj" id="st-inj">Injuries</button><button type="button" class="st" data-s="ins" id="st-ins">Insights</button></div>
+      <div id="sbody"></div>
+    </aside>
+  </div>
+  <div class="card finder">
+    <div class="fhead"><h2>Prop finder</h2>
+      <input id="fq" type="search" placeholder="Search player or team" aria-label="Search player or team" autocomplete="off">
+      <select id="fg" aria-label="Game"></select>
+      <select id="fs" aria-label="Sort"><option value="L10">Sort: last 10 hit rate</option><option value="L5">Sort: last 5 hit rate</option><option value="SZN">Sort: season hit rate</option><option value="EDGE">Sort: model vs line</option></select>
+    </div>
+    <p class="note" id="fnote"></p>
+    <div class="scroll"><table class="ft"><thead><tr><th>Player</th><th>Line</th><th>Proj</th><th>L5</th><th>L10</th><th>L20</th><th>H2H</th><th>Szn</th></tr></thead><tbody id="fbody"></tbody></table></div>
+  </div>
+</section>
+<section id="games" class="view" hidden>
 <header>
   <h1 id="hd">Tonight's NBA slate</h1>
   <p>Sharp Board model (Elo blended with a season-stats model) against Vegas, plus player props. Snapshot from before tip-off.</p>
   <div class="kpis" id="kpis"></div>
 </header>
+  <h2 style="margin-top:24px">Games</h2>
+  <p class="note">Cyan is the model, white is Vegas (bookmaker margin removed). Tip times are Eastern.</p>
+  <div class="games" id="glist"></div>
+</section>
 
-<section id="boosts">
+<section id="boosts" class="view" hidden>
   <h2>Injury boosts</h2>
   <p>Players whose minutes and numbers should rise tonight because teammates who've been playing are out. The model hands the missing minutes, shots and assists to the players still available, then gives the chance of reaching each milestone (like "4+ assists"). Compare the fair odds with your sportsbook's price: a leg is only worth it if the book pays more than fair.</p>
   <div class="tabs" id="btabs" role="group" aria-label="Stat"></div>
@@ -178,20 +286,14 @@ footer{border-top:1px solid var(--border);margin-top:28px;padding:18px 0 28px}
   <p class="note">Built from the ESPN injury report; ESPN doesn't post starting lineups before tip-off, so late scratches won't show until the report updates. Questionable players count as a 50% chance to sit. Only absences of players who appeared in at least 3 of the team's last 10 games count, because long-term injuries are already in teammates' recent numbers. Rebound and assist chances use a Poisson count model, points use the projection with last-10 spread. This tab hasn't been tested against real results yet.</p>
 </section>
 
-<section id="games">
-  <h2>Games</h2>
-  <p class="note">Cyan is the model, white is Vegas (bookmaker margin removed). Tip times are Eastern.</p>
-  <div class="games" id="glist"></div>
-</section>
-
-<section id="props">
+<section id="props" class="view" hidden>
   <h2>Biggest prop leans</h2>
   <p>Players with a posted sportsbook line, ranked by how far the model's projection sits from it. The prop model hasn't been tested against book lines, so these are leans, not edges. A big gap often means the book knows something the box scores don't, such as a minutes limit or a player just back from injury.</p>
   <div class="tabs" id="tabs" role="group" aria-label="Market"></div>
   <div class="card leans"><div class="scroll"><table><thead><tr><th>Player</th><th>Line</th><th>Model</th><th>Lean</th><th>Last 10</th></tr></thead><tbody id="leans"></tbody></table></div></div>
 </section>
 
-<div class="split">
+<section id="model" class="view" hidden><div class="split">
   <section id="elo" class="card panel">
     <h2>Elo ladder</h2>
     <p class="note" id="ladn"></p>
@@ -211,12 +313,12 @@ footer{border-top:1px solid var(--border);margin-top:28px;padding:18px 0 28px}
     </table></div>
     <p class="note">Lower log loss is better. The mix beat the Elo blend in 2,000 of 2,000 bootstrap resamples, and beat kyleskom's XGBoost (0.636) and every NBA_AI model on shared games.</p>
   </section>
-</div>
+</div></section>
 </main>
 <footer><div class="wrap"><p class="note">Estimates for fun and study, not betting advice. Lines, injuries and ratings are a snapshot and won't update here; the live app refreshes them. Design spec: board/DESIGN.md.</p></div></footer>
 <script>
 {
-const D=__DATA__;
+const boot=D=>{
 const $=id=>document.getElementById(id);
 const pct=x=>Math.round(x*100)+'%';
 const imp=ml=>ml==null?null:(ml<0?-ml/(-ml+100):100/(ml+100));
@@ -305,10 +407,121 @@ if(!still){document.querySelectorAll('[data-n]').forEach(el=>{const n=+el.datase
 /* spotlight hover, rAF throttled, pointer devices only */
 if(matchMedia('(hover: hover)').matches&&!still){let raf=0,ev=null;
  document.addEventListener('pointermove',e=>{ev=e;if(raf)return;raf=requestAnimationFrame(()=>{raf=0;const c=ev.target.closest&&ev.target.closest('.card');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(ev.clientX-r.left)+'px');c.style.setProperty('--my',(ev.clientY-r.top)+'px')})},{passive:true})}
-/* nav current section */
+/* ===== prop research ===== */
+const R=D.research,C=R.cols,ci=Object.fromEntries(C.map((c,i)=>[c,i]));
+const MKS=[['PTS','Points',['pts']],['REB','Rebounds',['reb']],['AST','Assists',['ast']],['TPM','3PM',['tpm']],['PRA','Pts+Reb+Ast',['pts','reb','ast']],['PA','Pts+Ast',['pts','ast']],['PR','Pts+Reb',['pts','reb']],['RA','Reb+Ast',['reb','ast']],['STL','Steals',['stl']],['BLK','Blocks',['blk']],['SB','Stl+Blk',['stl','blk']],['TOV','Turnovers',['tov']]];
+const MKI=Object.fromEntries(MKS.map(m=>[m[0],m]));
+const SEGC={pts:'var(--success)',reb:'var(--accent)',ast:'var(--accent-2)',tpm:'var(--success)',stl:'var(--success)',blk:'var(--accent)',tov:'var(--success)'};
+const SEASON0=R.season0;
+const val=(r,mk)=>MKI[mk][2].reduce((s,k)=>s+r[ci[k]],0);
+const median=a=>{if(!a.length)return 0;const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
+const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
+const P=R.players.filter(p=>!/^out$/i.test(p.st));
+const proj=(p,mk)=>{const q=p.proj||{};if(q[mk]!=null)return q[mk];if(mk==='PA'&&q.PTS!=null)return q.PTS+q.AST;if(mk==='PR'&&q.PTS!=null)return q.PTS+q.REB;if(mk==='RA'&&q.REB!=null)return q.REB+q.AST;return null};
+const baseLine=(p,mk)=>{const L=p.lines[mk];if(L)return {l:L[0],posted:true,ov:L[1],un:L[2]};
+ const v=p.log.slice(0,10).map(r=>val(r,mk));const a=.5*mean(v.slice(0,5))+.5*mean(v);return {l:Math.max(.5,Math.floor(a)+.5),posted:false}};
+const win=(p,w)=>{const L=p.log;if(w==='L5')return L.slice(0,5);if(w==='L10')return L.slice(0,10);if(w==='L20')return L.slice(0,20);
+ if(w==='H2H')return L.filter(r=>r[ci.opp]===p.o);return L.filter(r=>r[ci.d]>=SEASON0)};
+const rate=(rows,mk,line)=>{const n=rows.length,h=rows.filter(r=>val(r,mk)>line).length;return {n,h,p:n?h/n:null}};
+const hcls=p=>p==null?'h2':p>=.7?'h4':p>=.55?'h3':p>.45?'h2':p>.3?'h1':'h0';
+const pover=(mu,hist,line,mk)=>{const fl={PTS:4.5,REB:2.2,AST:1.8,PRA:6,PA:5.5,PR:5.5,RA:3}[mk]||1.2;const sd=Math.max(hist.length>=4?Math.sqrt(mean(hist.map(x=>(x-mean(hist))**2))):0,fl,.2*Math.max(mu,1));
+ const z=(line-mu)/sd;const t=1/(1+.2316419*Math.abs(z)),d=.3989423*Math.exp(-z*z/2),pr=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?pr:1-pr};
+const fair=p=>{p=Math.min(Math.max(p,.01),.99);return p>=.5?Math.round(-100*p/(1-p)):'+'+Math.round(100*(1-p)/p)};
+let S={pi:0,mk:'PTS',w:'L10',line:null,side:'match',posg:null};
+const pl=()=>P[S.pi];
+const curLine=()=>S.line??baseLine(pl(),S.mk).l;
+const ICON2={i:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>'};
+const drawHead=()=>{const p=pl(),b=baseLine(p,S.mk),line=curLine(),q=/quest|day/i.test(p.st);
+ $('rhead').innerHTML=`<div><div class="pname">${esc(p.n)}<span class="stat${q?' q':''}">${esc(p.st)}</span></div>
+  <div class="pmeta"><b>${esc(p.t)}</b> ${p.home?'vs':'@'} <b>${esc(p.o)}</b> · ${esc(p.tip)} PM ET · ${esc(p.pos)}${p.pm?' · '+esc(p.pm):''}</div>
+  <div class="pmk">${esc(MKI[S.mk][1])}, over <strong>${line}</strong></div></div>
+  <div class="stepper"><button type="button" class="btn" id="ldn" aria-label="Lower line">−</button><div><span class="lv num">${line}</span><span class="ls">${line===b.l?(b.posted?'Book line':'Est. line'):'Alt line'}${b.posted&&b.ov!=null&&line===b.l?' · O '+(b.ov>0?'+':'')+b.ov:''}</span></div><button type="button" class="btn" id="lup" aria-label="Raise line">+</button>${line!==b.l?'<button type="button" class="btn" id="lrs">Reset</button>':''}</div>`;
+ const step=['PTS','PRA','PA','PR'].includes(S.mk)?1:.5;
+ $('ldn').onclick=()=>{S.line=Math.max(.5,curLine()-step);drawR()};$('lup').onclick=()=>{S.line=curLine()+step;drawR()};if($('lrs'))$('lrs').onclick=()=>{S.line=null;drawR()}};
+const drawTabs=()=>{$('mtabs').innerHTML=MKS.map(m=>`<button type="button" role="tab" class="mt" id="mt-${m[0]}" data-m="${m[0]}" aria-selected="${m[0]===S.mk}">${m[1]}</button>`).join('');
+ const p=pl();$('wtabs').innerHTML=[['L5','L5'],['L10','L10'],['L20','L20'],['H2H','H2H'],['SZN','Season']].map(w=>`<button type="button" class="wt" id="wt-${w[0]}" data-w="${w[0]}" aria-pressed="${w[0]===S.w}" ${win(p,w[0]).length?'':'disabled'}>${w[1]}</button>`).join('')};
+const drawHits=()=>{const p=pl(),line=curLine(),r=rate(win(p,S.w),S.mk,line);
+ const other=['L5','L10','L20','H2H','SZN'].filter(w=>w!==S.w).map(w=>{const x=rate(win(p,w),S.mk,line);return x.n?`<span class="mini">${w==='SZN'?'Season':w} <span class="${x.p>=.55?'good':x.p<=.45?'bad':''}">${pct(x.p)}</span></span>`:''}).join('');
+ $('hits').innerHTML=`<div><span class="big ${r.p>=.55?'good':r.p<=.45?'bad':''}">${r.n?pct(r.p):'–'}</span> <span class="lbl">over ${line} in ${r.h} of ${r.n}${S.w==='H2H'?' vs '+esc(p.o):''}</span></div>${other}`};
+const drawChart=()=>{const s=$('chart'),W=s.clientWidth,H=s.clientHeight;if(!W)return;const p=pl(),line=curLine();
+ const rows=win(p,S.w).slice(0,30).reverse(),parts=MKI[S.mk][2];if(!rows.length){s.innerHTML='';return}
+ const vals=rows.map(r=>val(r,S.mk)),top=Math.max(line*1.25,...vals,1);
+ const ml=30,mr=8,mt=22,mb=W<520?30:40,cw=W-ml-mr,ch=H-mt-mb,n=rows.length,gap=Math.max(2,Math.min(8,cw/n*.18)),bw=cw/n-gap;
+ const y=v=>mt+ch-(v/top)*ch;let o='';
+ const ticks=[0,top/4,top/2,top*3/4].map(v=>Math.round(v));
+ ticks.forEach(t=>{o+=`<line x1="${ml}" x2="${W-mr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--border)"/><text x="${ml-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`});
+ rows.forEach((r,i)=>{const x=ml+i*(cw/n)+gap/2,v=vals[i],hit=v>line;let acc=0;
+  parts.forEach((k,j)=>{const pv=r[ci[k]];if(!pv)return;const y0=y(acc+pv),h=y(acc)-y0;
+   o+=`<rect x="${x}" y="${y0}" width="${bw}" height="${Math.max(h,0)}" rx="${j===parts.length-1?3:0}" fill="${hit?'var(--success)':'var(--error)'}" opacity="${parts.length>1?(1-j*.22):.95}"/>`;
+   if(parts.length>1&&h>16&&bw>22)o+=`<text class="seg" x="${x+bw/2}" y="${y0+h/2+4}" text-anchor="middle">${pv}</text>`;acc+=pv});
+  if(v===0)o+=`<rect x="${x}" y="${y(0)-2}" width="${bw}" height="2" fill="var(--error)"/>`;
+  if(bw>14)o+=`<text class="val" x="${x+bw/2}" y="${y(v)-6}" text-anchor="middle">${v}</text>`;
+  const every=n>20?(W<520?5:3):n>=8&&W<520?2:1;
+  if(i%every===0||i===n-1){const d=r[ci.d].slice(5).replace('-','/');o+=`<text x="${x+bw/2}" y="${H-mb+14}" text-anchor="middle">${d}</text>`;if(W>=520)o+=`<text x="${x+bw/2}" y="${H-mb+28}" text-anchor="middle">${r[ci.away]?'@':'vs'} ${esc(r[ci.opp])}</text>`}});
+ o+=`<line x1="${ml}" x2="${W-mr}" y1="${y(line)}" y2="${y(line)}" stroke="var(--vegas)" stroke-width="1.5" stroke-dasharray="5 4"/><rect x="${W-mr-40}" y="${y(line)-9}" width="40" height="18" rx="4" fill="var(--vegas)"/><text x="${W-mr-20}" y="${y(line)+4}" text-anchor="middle" style="fill:var(--bg);font-size:11px">${line}</text>`;
+ s.innerHTML=o};
+const drawSupp=()=>{const rows=win(pl(),S.w),sum=k=>rows.reduce((s,r)=>s+r[ci[k]],0),n=rows.length||1,f=x=>(x/n).toFixed(1);
+ const v=rows.map(r=>val(r,S.mk));
+ const pc=(m,a)=>a?Math.round(m/a*100)+'%':'–';
+ $('supp').innerHTML=[['Average',mean(v).toFixed(1)],['Median',median(v).toFixed(1)],['Minutes',f(sum('min'))],['Field goals',`${f(sum('fgm'))}/${f(sum('fga'))}`,pc(sum('fgm'),sum('fga'))],['3-pointers',`${f(sum('tpm'))}/${f(sum('tpa'))}`,pc(sum('tpm'),sum('tpa'))],['Free throws',`${f(sum('ftm'))}/${f(sum('fta'))}`,pc(sum('ftm'),sum('fta'))]]
+  .map(([l,b,c])=>`<div>${l}<b>${b}</b>${c?c+' made':''}</div>`).join('')};
+const posGroup=p=>{const c=(p.pos||'F').slice(-1).toUpperCase();return c==='G'?'G':c==='C'?'C':'F'};
+const drawSide=()=>{document.querySelectorAll('.st').forEach(b=>b.setAttribute('aria-selected',b.dataset.s===S.side));const p=pl(),b=$('sbody');
+ if(S.side==='match'){const g=S.posg||posGroup(p),rk=(R.ranks[p.o]||{})[g]||{};const gl={all:'All players',G:'Guards',F:'Forwards',C:'Centers'};
+  const row=(lbl,k)=>{const x=rk[k];if(!x)return '';const most=x[2]-x[0]+1,c=most<=10?'easy':most>=21?'hard':'mid';return `<tr><td>${lbl} allowed</td><td><span class="rk ${c}">${most}</span></td><td class="num">${x[1]}</td></tr>`};
+  b.innerHTML=`<div><b>${esc(p.o)} defense</b> <span class="note">vs ${gl[g].toLowerCase()}, per game this season</span></div>
+   <div class="pos">${['all','G','F','C'].map(k=>`<button type="button" class="btn" data-pg="${k}" aria-pressed="${k===g}">${gl[k]}</button>`).join('')}</div>
+   <table class="dt"><thead><tr><th>Stat</th><th>Rank</th><th>Value</th></tr></thead><tbody>${row('Points','pts')}${row('Rebounds','reb')}${row('Assists','ast')}${row('3-pointers','tpm')}</tbody></table>
+   <p class="note">Rank 1 allows the most (easiest matchup), 30 the fewest. Green is a top-10 matchup, red bottom-10. Built from box scores of the teams playing tonight, so a few opponents have smaller samples.</p>`;
+  b.querySelectorAll('[data-pg]').forEach(x=>x.onclick=()=>{S.posg=x.dataset.pg;drawSide()})}
+ else if(S.side==='inj'){const list=t=>(R.inj[t]||[]).map(i=>`<div class="ij"><b>${esc(i.n)} <span class="stat${/out/i.test(i.st)?'':' q'}">${esc(i.st)}</span></b><span>${esc(i.d)}</span></div>`).join('')||'<p class="note">No injuries listed.</p>';
+  b.innerHTML=`<div><b>${esc(p.t)}</b></div>${list(p.t)}<div style="margin-top:8px"><b>${esc(p.o)}</b></div>${list(p.o)}`}
+ else{const line=curLine(),out=[],mu=proj(p,S.mk),all=win(p,'SZN');
+  if(mu!=null){const po=pover(mu,win(p,'L10').map(r=>val(r,S.mk)),line,S.mk);out.push(`Model projects <b>${mu.toFixed(1)}</b> tonight: <b>${pct(po)}</b> to go over ${line} (fair odds ${fair(po)}).`)}
+  else out.push('No model projection for this market; the line is an estimate from recent games.');
+  let k=0;for(const r of p.log){if(val(r,S.mk)>line)k++;else break}if(k>=3)out.push(`Over ${line} in <b>${k} straight</b> games.`);
+  let u=0;for(const r of p.log){if(val(r,S.mk)<=line)u++;else break}if(u>=3)out.push(`Under ${line} in <b>${u} straight</b> games.`);
+  const hm=all.filter(r=>!r[ci.away]).map(r=>val(r,S.mk)),aw=all.filter(r=>r[ci.away]).map(r=>val(r,S.mk));
+  if(hm.length>=2&&aw.length>=2)out.push(`${p.home?'At home':'On the road'} tonight: averages <b>${mean(p.home?hm:aw).toFixed(1)}</b> ${p.home?'at home':'away'} vs ${mean(p.home?aw:hm).toFixed(1)} ${p.home?'away':'at home'}.`);
+  const m5=mean(p.log.slice(0,5).map(r=>r[ci.min])),ms=mean(all.map(r=>r[ci.min]));if(all.length>=6&&Math.abs(m5-ms)>=3)out.push(`Minutes are ${m5>ms?'up':'down'}: <b>${m5.toFixed(1)}</b> over the last 5 vs ${ms.toFixed(1)} on the season.`);
+  const h2=win(p,'H2H');if(h2.length)out.push(`Against ${esc(p.o)}: averages <b>${mean(h2.map(r=>val(r,S.mk))).toFixed(1)}</b> in ${h2.length} game${h2.length>1?'s':''}.`);
+  const bo=(D.opps||[]).find(o=>o.n===p.n);if(bo)out.push(`Injury boost: ${bo.out.map(x=>esc(x.n)).join(', ')} out. Minutes ${bo.mins} → ${bo.pm} projected.`);
+  b.innerHTML=out.map(x=>`<div class="ins">${ICON2.i}<div>${x}</div></div>`).join('')+'<p class="note">Model chances haven\'t been tested against real prop results yet.</p>'}};
+/* finder */
+const games=[...new Map(P.map(p=>[p.gid,`${p.home?p.o+' @ '+p.t:p.t+' @ '+p.o}`])).entries()];
+$('fg').innerHTML='<option value="">All games</option>'+games.map(([g,l])=>`<option value="${esc(g)}">${esc(l)}</option>`).join('');
+const drawFinder=()=>{const q=$('fq').value.trim().toLowerCase(),gsel=$('fg').value,so=$('fs').value;
+ let rows=P.map((p,i)=>{const b=baseLine(p,S.mk),r=w=>rate(win(p,w),S.mk,b.l),mu=proj(p,S.mk);const l10m=mean(p.log.slice(0,10).map(r=>r[ci.min]));
+  return {p,i,b,mu,l10m,L5:r('L5'),L10:r('L10'),L20:r('L20'),H2H:r('H2H'),SZN:r('SZN')}})
+  .filter(x=>x.l10m>=10&&(!gsel||x.p.gid===gsel)&&(!q||(x.p.n+' '+x.p.t).toLowerCase().includes(q)));
+ rows.sort((a,b)=>so==='EDGE'?Math.abs((b.mu??b.b.l)-b.b.l)/b.b.l-Math.abs((a.mu??a.b.l)-a.b.l)/a.b.l:((b[so].p??-1)-(a[so].p??-1))||(b.L10.n-a.L10.n));
+ const cell=x=>`<td class="hr"><span class="${hcls(x.p)}">${x.n?pct(x.p):'–'}</span></td>`;
+ $('fnote').textContent=`${MKI[S.mk][1]} · ${rows.length} players (10+ minutes a game lately). Hit rate = share of games over the line. Lines in italics are estimates where no book line is posted. Tap a row to open it.`;
+ $('fbody').innerHTML=rows.slice(0,showAll?999:40).map(x=>`<tr data-i="${x.i}" class="${x.i===S.pi?'sel':''}" tabindex="0"><td>${esc(x.p.n)}<span class="who">${esc(x.p.t)} ${x.p.home?'vs':'@'} ${esc(x.p.o)}</span></td><td class="num${x.b.posted?'':' est'}">${x.b.l}</td><td class="num">${x.mu!=null?x.mu.toFixed(1):'–'}</td>${cell(x.L5)}${cell(x.L10)}${cell(x.L20)}${cell(x.H2H)}${cell(x.SZN)}</tr>`).join('')+(rows.length>40&&!showAll?`<tr><td colspan="8"><button type="button" class="btn more" id="fmore">Show all ${rows.length}</button></td></tr>`:'');
+ if($('fmore'))$('fmore').onclick=()=>{showAll=true;drawFinder()}};
+let showAll=false;
+const drawR=()=>{drawHead();drawTabs();drawHits();drawChart();drawSupp();drawSide();drawFinder()};
+$('mtabs').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b){S.mk=b.dataset.m;S.line=null;drawR()}});
+$('wtabs').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(b&&!b.disabled){S.w=b.dataset.w;drawR()}});
+document.querySelector('.stabs').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){S.side=b.dataset.s;drawSide()}});
+const pick=tr=>{if(!tr||!tr.dataset.i)return;S.pi=+tr.dataset.i;S.line=null;S.posg=null;if(!win(pl(),S.w).length)S.w='L10';drawR();document.querySelector('.rmain').scrollIntoView({behavior:still?'auto':'smooth',block:'start'})};
+$('fbody').addEventListener('click',e=>pick(e.target.closest('tr')));
+$('fbody').addEventListener('keydown',e=>{if(e.key==='Enter')pick(e.target.closest('tr'))});
+['fq','fg','fs'].forEach(id=>$(id).addEventListener('input',()=>{showAll=false;drawFinder()}));
+{const best=P.map((p,i)=>({i,p})).filter(x=>x.p.lines.PTS&&x.p.proj.PTS!=null).sort((a,b)=>Math.abs(b.p.proj.PTS-b.p.lines.PTS[0])/b.p.lines.PTS[0]-Math.abs(a.p.proj.PTS-a.p.lines.PTS[0])/a.p.lines.PTS[0])[0];
+ const star=P.map((p,i)=>({i,p})).filter(x=>x.p.lines.PTS).sort((a,b)=>b.p.lines.PTS[0]-a.p.lines.PTS[0])[0];S.pi=(star||best||{i:0}).i}
+drawR();
+const cro=new ResizeObserver(drawChart);cro.observe($('chart'));
+
+/* views on the hash */
+const VIEWS=['research','boosts','games','props','model'];
 const links=[...document.querySelectorAll('.nav a')];
-const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting)links.forEach(a=>a.setAttribute('aria-current',a.hash==='#'+e.target.id))})},{rootMargin:'-40% 0px -55% 0px'});
-['boosts','games','props','elo','record'].forEach(id=>io.observe($(id)));
+const show=()=>{const h=location.hash.slice(1),v=VIEWS.includes(h)?h:'research';
+ VIEWS.forEach(id=>{$(id).hidden=id!==v});links.forEach(a=>a.setAttribute('aria-current',a.hash==='#'+v));
+ $('loading').hidden=true;if(v==='research')drawChart();window.scrollTo(0,0)};
+addEventListener('hashchange',show);show();
+};
+fetch('data.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(boot).catch(e=>{document.getElementById('loading').textContent='Could not load tonight\'s data ('+e.message+').'});
 }
 </script>
 </body></html>

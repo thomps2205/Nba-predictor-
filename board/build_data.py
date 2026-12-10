@@ -123,3 +123,88 @@ for g in games:
                                  pm=round(pm, 1), lift=round(proj / l10 - 1, 3), lad=lad, out=out))
 opps.sort(key=lambda o: -o["lift"])
 json.dump(opps, open("board/opps.json", "w"), separators=(",", ":"), default=str)
+
+# ---- prop research: per-player game logs, lines, matchup ranks, injuries ----
+from engine.common import to_et_date, made_att, num as _num
+def _full_log(aid, before):
+    raw = espn.cached_gamelog(lg, aid)
+    if not raw: return []
+    names = raw.get("names") or []
+    ix = {n: i for i, n in enumerate(names)}
+    meta = raw.get("events") or {}
+    out = {}
+    for stype in raw.get("seasonTypes") or []:
+        if "preseason" in str(stype.get("displayName", "")).lower(): continue
+        for cat in stype.get("categories") or []:
+            if cat.get("type") not in (None, "event"): continue
+            for ev in cat.get("events") or []:
+                eid = str(ev.get("eventId", "")); m = meta.get(eid) or {}
+                d = to_et_date(m.get("gameDate"))
+                if not eid or d is None or d >= before: continue
+                st = ev.get("stats") or []
+                g_ = lambda k: st[ix[k]] if k in ix and ix[k] < len(st) else None
+                fg = made_att(g_("fieldGoalsMade-fieldGoalsAttempted") or "0-0")
+                tp = made_att(g_("threePointFieldGoalsMade-threePointFieldGoalsAttempted") or "0-0")
+                ft = made_att(g_("freeThrowsMade-freeThrowsAttempted") or "0-0")
+                mins = espn.to_minutes(g_("minutes"))
+                out[eid] = [d.isoformat(), (m.get("opponent") or {}).get("abbreviation", ""),
+                            1 if str(m.get("atVs", "")).strip() == "@" else 0, str(m.get("gameResult", ""))[:1],
+                            round(mins or 0), *[int(_num(g_(k))) for k in ("points", "totalRebounds", "assists")],
+                            int(tp[0]), int(tp[1]), int(fg[0]), int(fg[1]), int(ft[0]), int(ft[1]),
+                            *[int(_num(g_(k))) for k in ("steals", "blocks", "turnovers")]]
+    return sorted(out.values(), key=lambda r: r[0], reverse=True)
+
+COLS = ["d", "opp", "away", "res", "min", "pts", "reb", "ast", "tpm", "tpa", "fgm", "fga", "ftm", "fta", "stl", "blk", "tov"]
+players, teamgames = [], {}
+for g in games:
+    if g["id"] not in s["projections"]: continue
+    before = g["date"] or today_et
+    book = linesmod.espn_props(lg, g["id"])
+    prow = {r["n"]: r for r in props.get(g["id"], [])}
+    for side, oside in (("home", "away"), ("away", "home")):
+        team, opp = g[side], g[oside]
+        tinj = espn.team_injuries(inj, team)
+        for a in candidates(lg, team["id"]):
+            log = _full_log(a["id"], before)
+            for r in log:  # for opponent allowances: team totals per game, and by position group
+                key = (r[1], r[0], team["abbr"])
+                pg = (a["pos"] or "F")[-1:].upper()
+                pg = "G" if pg == "G" else "C" if pg == "C" else "F"
+                tg = teamgames.setdefault(key, {"all": [0, 0, 0, 0], "G": [0, 0, 0, 0], "F": [0, 0, 0, 0], "C": [0, 0, 0, 0], "n": 0})
+                tg["n"] += 1
+                for k in ("all", pg):
+                    for j, v in enumerate((r[5], r[6], r[7], r[8])): tg[k][j] += v
+            if len([r for r in log if r[4] > 0]) < 3: continue
+            st = _inj_lookup(tinj, a["inj_status"], a["id"], a["name"])
+            lines = {}
+            for m in ("PTS", "REB", "AST", "PRA"):
+                b = linesmod.lookup(book, a["id"], a["name"], m)
+                if b: lines[m] = [b[0], b[2] if len(b) > 2 else None, b[3] if len(b) > 3 else None]
+            pr = prow.get(a["name"])
+            players.append(dict(id=a["id"], n=a["name"], pos=a["pos"], t=team["abbr"], o=opp["abbr"], home=side == "home",
+                                gid=g["id"], tip=g["tip"].strftime("%-I:%M"), st=st or "Active",
+                                proj={k: v["p"] for k, v in (pr or {}).get("m", {}).items()}, pm=(pr or {}).get("i", ""),
+                                lines=lines, log=[r for r in log if r[4] > 0][:30]))
+# opponent allowances: average per game, rank 1 = allows the fewest
+allow = {}
+SEASON0 = date(today_et.year if today_et.month >= 9 else today_et.year - 1, 9, 1).isoformat()
+for (oppab, d, tm), tg in teamgames.items():
+    if d < SEASON0 or tg.pop("n") < 7: continue   # this season, rotation fully covered
+    for k, v in tg.items():
+        a_ = allow.setdefault(oppab, {}).setdefault(k, [0, 0, 0, 0, 0])
+        for j in range(4): a_[j] += v[j]
+        a_[4] += 1
+avg = {o: {k: [round(x / v[4], 1) for x in v[:4]] + [v[4]] for k, v in d.items()} for o, d in allow.items()}
+ranks = {}
+for k in ("all", "G", "F", "C"):
+    for j, stat in enumerate(("pts", "reb", "ast", "tpm")):
+        teams_ = sorted([o for o in avg if k in avg[o] and avg[o][k][4] >= 4], key=lambda o: avg[o][k][j])
+        for i, o in enumerate(teams_):
+            ranks.setdefault(o, {}).setdefault(k, {})[stat] = [i + 1, avg[o][k][j], len(teams_)]
+injt = {}
+for g in games:
+    for side in ("home", "away"):
+        t = g[side]
+        injt[t["abbr"]] = [dict(n=i.get("player", ""), st=i["status"], d=i.get("detail") or "", pos=i.get("pos", ""))
+                          for i in espn.team_injuries(inj, t)]
+json.dump(dict(cols=COLS, season0=SEASON0, players=players, ranks=ranks, inj=injt), open("board/research.json", "w"), separators=(",", ":"), default=str)
