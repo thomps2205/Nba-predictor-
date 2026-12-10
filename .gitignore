@@ -7,4 +7,5 @@ __pycache__/
 !/data/player_quarters_*.csv.gz
 !/data/bref/
 !/data/team_box_scores_bref.csv
+!/data/player_box_scores_bref.csv
 /data/espn_pbp/
