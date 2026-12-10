@@ -12,6 +12,7 @@ repos=(
   AmrajKoonar/NBA-Games-Prediction-Model    # game-outcome model from box scores + standings
   jaebradley/basketball_reference_web_scraper  # Python Basketball-Reference scraper (MIT); also pip-installed
   abresler/nbastatR                         # R data wrapper (MIT): reference for advanced-metric / four-factor formulas
+  NBA-Betting/NBA_AI                        # MIT: deep-learning + ML game models; its release DB has 2025-26 closing lines
   kyleskom/NBA-Machine-Learning-Sports-Betting  # XGBoost/NN moneyline + O/U, EV and Kelly (no licence: read only)
 )
 for r in "${repos[@]}"; do
@@ -19,3 +20,10 @@ for r in "${repos[@]}"; do
   if [ -d "$d/.git" ]; then git -C "$d" pull -q --ff-only; else git clone -q --depth 1 "https://github.com/$r.git" "$d"; fi
   echo "ok  $r"
 done
+# NBA_AI's starter database (1.6 GB unpacked): 2025-26 Vegas opening/closing lines + its models' predictions,
+# used by scripts/compare_vs_vegas.py
+if [ ! -f nba_ai_release/starter.sqlite ]; then
+  mkdir -p nba_ai_release
+  curl -sSL -o nba_ai_release/NBA_AI_starter.sqlite.gz https://github.com/NBA-Betting/NBA_AI/releases/latest/download/NBA_AI_starter.sqlite.gz
+  python3 -c "import gzip,shutil;shutil.copyfileobj(gzip.open('nba_ai_release/NBA_AI_starter.sqlite.gz','rb'),open('nba_ai_release/starter.sqlite','wb'))"
+fi

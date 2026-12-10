@@ -18,6 +18,7 @@
 | [AmrajKoonar/NBA-Games-Prediction-Model](https://github.com/AmrajKoonar/NBA-Games-Prediction-Model) | 1.4 GB | **none** | Game-outcome model built from box scores and standings. Read only. |
 | [kyleskom/NBA-Machine-Learning-Sports-Betting](https://github.com/kyleskom/NBA-Machine-Learning-Sports-Betting) | 152 MB | **none** | XGBoost / Keras moneyline and O/U models on season-to-date stats.nba.com team stats, with EV and Kelly sizing. Read only. Compared head to head below. |
 | [abresler/nbastatR](https://github.com/abresler/nbastatR) | 3 MB | MIT | An **R** data wrapper, not a model. Its main source is stats.nba.com, the same as nba_api, which times out from cloud hosts. It also scrapes Basketball-Reference, HoopsHype salaries, RealGM and Pro Sports Transactions. Its injury feed (rotoworld.com) is a page that's gone, and data.nba.net is retired. It isn't installed: the app is Python, and R adds nothing to its data sources. The useful parts are its MIT-licensed advanced-metric formulas in `R/advanced_metrics.R` (pace, four factors, ORtg/DRtg). |
+| [NBA-Betting/NBA_AI](https://github.com/NBA-Betting/NBA_AI) | 17 MB + 1.6 GB DB | MIT | Game models (XGBoost, MLP, ridge, two deep-learning models, ensemble). Its release database holds **2025-26 Vegas opening and closing lines** and every model's predictions, which is what the head-to-head below uses. |
 | swar/nba_api, py_ball, nba-on-court | small | MIT / yes | Full source, docs and examples for the libraries above. |
 
 A repo with no licence is all-rights-reserved by default, so study the ideas but write your own code.
@@ -142,3 +143,28 @@ was picked after seeing those seasons, so the pre-chosen 25% stays.
   in the app). `tests/test_ml_model.py` checks it against xgboost's own predictions on real rows with missing
   values. It compares in float32, as xgboost does.
 * **Retrain each summer** (or whenever): re-run both scripts. `pull_bref.py` only fetches days it doesn't have yet.
+
+## Against Vegas: 2025-26 regular season (`python scripts/compare_vs_vegas.py`)
+
+Closing lines come from ESPN and Covers via NBA_AI's database. This app's predictions are walk-forward, using
+only earlier seasons and pre-game data. Lower spread MAE, log loss and Brier are better.
+
+| All 970 games with a closing spread and moneyline | Spread MAE | Winner | Log loss | Brier |
+|---|---|---|---|---|
+| **Vegas closing line** | **11.05** | **69.4%** | **0.570** | **0.194** |
+| This app (live model) | 11.63 | 69.0% | 0.599 | 0.206 |
+| This app, Elo blend only | 11.62 | 69.3% | 0.601 | 0.206 |
+| NBA_AI Phase5 (deep learning; 958 of these games) | 14.13 | 61.5% | 0.698 | 0.241 |
+
+On the 85 games where every NBA_AI model has a genuine pre-game prediction, this app's log loss was 0.461. NBA_AI's
+models scored: Ensemble 0.468, Linear 0.477, MLP 0.479, Tree 0.524, Phase3 0.600, Phase5 0.614, and Vegas 0.410.
+NBA_AI's Tree, MLP and Linear predictions for most of the season were written on 2025-12-26, after those games, and
+aren't marked as backtests, so only their before-tip-off predictions are counted.
+
+* **The app beats every NBA_AI model, but not the market.** Mixing any share of the app's probability into Vegas's
+  makes it worse: 100% Vegas scores 0.570, 80/20 scores 0.572, 50/50 is worse still. So the app adds no information
+  beyond the closing line.
+* **Against the spread:** backing the app's side against the closing line when they differ by at least a point went
+  477-501 (48.8%, 95% range 45.6–51.9%). Against opening lines it went 47–49%, and the app's disagreement with the
+  opener didn't predict which way the line moved (correlation 0.02). The break-even rate at −110 is 52.4%.
+  NBA_AI's Phase5 went 52.4% (49.4–55.3%), which is also not distinguishable from break-even.
