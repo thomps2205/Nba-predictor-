@@ -1,0 +1,56 @@
+matched 15894 of 16969 kyleskom games to our game history
+winner agrees between the two sources on 0.9999 of matched games
+
+Their hold-out: 2024-11-15 .. 2026-01-07
+
+Their hold-out games  (n=1590)
+  model                                    accuracy  log loss   Brier
+  kyleskom saved XGBoost (uncalibrated)       0.692    0.5924  0.2025
+  our Elo alone                               0.645    0.6294  0.2191
+  our scoring model alone                     0.660    0.6180  0.2140
+  our Elo blend (live in app)                 0.664    0.6132  0.2125
+
+Walk-forward by season, 2015-16 .. 2025-26  (n=12277)
+  model                                    accuracy  log loss   Brier
+  kyleskom-style XGBoost (their features)     0.639    0.6357  0.2226
+  kyleskom-style XGBoost + our Elo            0.641    0.6338  0.2216
+  logistic on Elo diff                        0.652    0.6219  0.2164
+  our Elo alone                               0.649    0.6295  0.2195
+  our scoring model alone                     0.642    0.6340  0.2215
+  our Elo blend (live in app)                 0.650    0.6224  0.2167
+  average: Elo blend + kyleskom XGBoost       0.649    0.6206  0.2159
+
+Walk-forward, 2023-24 onward only  (n=2901)
+  model                                    accuracy  log loss   Brier
+  kyleskom-style XGBoost (their features)     0.673    0.6101  0.2108
+  kyleskom-style XGBoost + our Elo            0.651    0.6178  0.2146
+  our Elo blend (live in app)                 0.659    0.6145  0.2132
+  average: Elo blend + kyleskom XGBoost       0.664    0.6027  0.2078
+
+Season 2022-23  (n=1214)
+  model                                    accuracy  log loss   Brier
+  kyleskom-style XGBoost                      0.601    0.6619  0.2347
+  XGBoost + our Elo                           0.605    0.6613  0.2343
+  our Elo blend (live in app)                 0.626    0.6468  0.2276
+  average of the two                          0.619    0.6456  0.2272
+
+Season 2023-24  (n=1142)
+  model                                    accuracy  log loss   Brier
+  kyleskom-style XGBoost                      0.648    0.6275  0.2190
+  XGBoost + our Elo                           0.641    0.6175  0.2146
+  our Elo blend (live in app)                 0.651    0.6172  0.2148
+  average of the two                          0.641    0.6132  0.2127
+
+Season 2024-25  (n=1219)
+  model                                    accuracy  log loss   Brier
+  kyleskom-style XGBoost                      0.687    0.5988  0.2056
+  XGBoost + our Elo                           0.667    0.6107  0.2114
+  our Elo blend (live in app)                 0.666    0.6097  0.2111
+  average of the two                          0.677    0.5940  0.2039
+
+Season 2025-26  (n=540)
+  model                                    accuracy  log loss   Brier
+  kyleskom-style XGBoost                      0.693    0.5990  0.2053
+  XGBoost + our Elo                           0.635    0.6343  0.2217
+  our Elo blend (live in app)                 0.661    0.6195  0.2149
+  average of the two                          0.685    0.6000  0.2062

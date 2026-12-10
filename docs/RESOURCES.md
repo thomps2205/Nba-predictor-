@@ -15,6 +15,7 @@
 | [NocturneBear/NBA-Data-2010-2024](https://github.com/NocturneBear/NBA-Data-2010-2024) | 92 MB | yes | Box scores and team totals, 2010-11 to 2023-24. `build_elo.py` reads `regular_season_totals_2010_2024.csv`. |
 | [luke-lite/NBA-Prediction-Modeling](https://github.com/luke-lite/NBA-Prediction-Modeling) | 183 MB | **none** | Compares Elo with ML classifiers over rolling 10/20/30-game windows in SQLite. Read only; don't copy code. |
 | [AmrajKoonar/NBA-Games-Prediction-Model](https://github.com/AmrajKoonar/NBA-Games-Prediction-Model) | 1.4 GB | **none** | Game-outcome model built from box scores and standings. Read only. |
+| [kyleskom/NBA-Machine-Learning-Sports-Betting](https://github.com/kyleskom/NBA-Machine-Learning-Sports-Betting) | 152 MB | **none** | XGBoost / Keras moneyline and O/U models on season-to-date stats.nba.com team stats, with EV and Kelly sizing. Read only. Compared head to head below. |
 | swar/nba_api, py_ball, nba-on-court | small | MIT / yes | Full source, docs and examples for the libraries above. |
 
 A repo with no licence is all-rights-reserved by default, so study the ideas but write your own code.
@@ -47,3 +48,23 @@ A repo with no licence is all-rights-reserved by default, so study the ideas but
   and the exact outputs expected, with a tolerance. `tests/test_elo_parity.py` checks the Python code
   against it. A Kotlin, Swift or ONNX port of the feature builder should load the same file and match it.
   Regenerate it only on purpose: `python scripts/make_parity_fixture.py`.
+
+## Head to head: this app vs kyleskom's XGBoost (`python scripts/compare_kyleskom.py`)
+
+The comparison uses the same 15,894 games: their dataset joined to our game history, with the winner agreeing
+on 99.99% of games. Its features are genuinely pre-game. The team-stats table dated D doesn't include games
+played on D.
+
+| Test | kyleskom XGBoost | Our Elo blend (live) | Average of both |
+|---|---|---|---|
+| Their hold-out, Nov 2024 – Jan 2026: saved model | **69.2% / 0.592** | 66.4% / 0.613 | — |
+| Their recipe re-trained, 20 seeds, same hold-out | 69.3% / 0.598 | 66.4% / 0.613 | — |
+| Walk-forward by season, 2015-16 – 2025-26 (12,277 games) | 63.9% / 0.636 | 65.0% / 0.622 | 64.9% / **0.621** |
+| Walk-forward, 2023-24 onward | 67.3% / 0.610 | 65.9% / 0.615 | 66.4% / **0.603** |
+| 2022-23 | 60.1% / 0.662 | 62.6% / 0.647 | 61.9% / **0.646** |
+| 2025-26 (to Jan 7) | 69.3% / 0.599 | 66.1% / 0.620 | 68.5% / 0.600 |
+
+Each cell is accuracy / log loss, and lower log loss is better. Their published ~69% is real for 2024-26, but
+it isn't typical. Over 11 seasons the Elo blend beats their model, with XGBoost ahead only in the last two
+seasons. A 50/50 average is never meaningfully worse than either model and is best overall. Adding our Elo as
+extra XGBoost features didn't help.
