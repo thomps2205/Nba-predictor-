@@ -3,4 +3,6 @@ __pycache__/
 *.pyc
 .venv/
 /third_party/
-/data/
+/data/*
+!/data/bref/
+!/data/team_box_scores_bref.csv

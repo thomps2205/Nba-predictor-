@@ -71,6 +71,21 @@ it isn't typical. Over 11 seasons the Elo blend beats their model, with XGBoost 
 seasons. A 50/50 average is never meaningfully worse than either model and is best overall. Adding our Elo as
 extra XGBoost features didn't help.
 
+## Saved data: 2024-25, 2025-26 and 2026-27 so far (in the repo)
+
+* `data/bref/`: raw Basketball-Reference downloads, a schedule with scores per season and team box scores per game
+  day. 2024-25 and 2025-26 are complete (regular season, NBA Cup final, play-in, playoffs). 2026-27 runs through
+  Dec 9, 2026. Extend it with `python scripts/pull_bref.py 2027`, which only fetches new days.
+* `data/team_box_scores_bref.csv`: the same data flattened. There's one row per team per game with opponent,
+  home/away, regular vs postseason, score, full box score and Basketball-Reference's advanced rates (TS%, eFG%,
+  ORB%, TOV%, ORtg/DRtg…). Rebuild it with `python scripts/export_bref_csv.py`.
+
+| Season | Regular-season games | Postseason games |
+|---|---|---|
+| 2024-25 | 1,231 (incl. Cup final) | 90 |
+| 2025-26 | 1,231 (incl. Cup final) | 91 |
+| 2026-27 (to Dec 9) | 342 | — |
+
 ## NBA stats model (live, 25% of the win probability)
 
 `python scripts/pull_bref.py 2025 2026 2027` downloads team box scores for 2024-25 onward into `data/bref/`
