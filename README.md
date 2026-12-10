@@ -59,6 +59,15 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
+Research tools (Elo features in SQLite, outside datasets, parity tests): see [docs/RESOURCES.md](docs/RESOURCES.md).
+
+```bash
+pip install -r requirements-research.txt && pip install --no-deps nba-on-court
+scripts/fetch_third_party.sh      # clones reference repos + 2010-2024 data into third_party/
+python scripts/build_elo.py       # -> data/nba.sqlite
+python -m pytest -q tests
+```
+
 ## Interface
 
 * **Sport switcher** across the top: NBA, NCAAB, NFL, NHL, UFC. For NCAAB there is also a Top 25 / All D1

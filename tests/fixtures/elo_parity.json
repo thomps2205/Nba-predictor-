@@ -1,0 +1,118 @@
+{
+  "params": {
+    "mean": 1505.0,
+    "k": 20.0,
+    "home_adv": 100.0,
+    "season_carry": 0.75
+  },
+  "tolerance": 1e-09,
+  "games": [
+    {
+      "input": {
+        "GAME_DATE": "2023-04-01",
+        "SEASON_YEAR": "2022-23",
+        "home": "BOS",
+        "away": "NYK",
+        "home_pts": 118,
+        "away_pts": 101
+      },
+      "expected": {
+        "elo_home_pre": 1505.0,
+        "elo_away_pre": 1505.0,
+        "p_home": 0.6400649998028851,
+        "elo_home_post": 1514.7632194906525,
+        "elo_away_post": 1495.2367805093475
+      }
+    },
+    {
+      "input": {
+        "GAME_DATE": "2023-04-02",
+        "SEASON_YEAR": "2022-23",
+        "home": "NYK",
+        "away": "MIA",
+        "home_pts": 99,
+        "away_pts": 105
+      },
+      "expected": {
+        "elo_home_pre": 1495.2367805093475,
+        "elo_away_pre": 1505.0,
+        "p_home": 0.627017901040214,
+        "elo_home_post": 1484.7851665266753,
+        "elo_away_post": 1515.4516139826721
+      }
+    },
+    {
+      "input": {
+        "GAME_DATE": "2023-04-03",
+        "SEASON_YEAR": "2022-23",
+        "home": "MIA",
+        "away": "BOS",
+        "home_pts": 120,
+        "away_pts": 119
+      },
+      "expected": {
+        "elo_home_pre": 1515.4516139826721,
+        "elo_away_pre": 1514.7632194906525,
+        "p_home": 0.6409774300891997,
+        "elo_home_post": 1518.1375355181106,
+        "elo_away_post": 1512.0772979552141
+      }
+    },
+    {
+      "input": {
+        "GAME_DATE": "2023-04-04",
+        "SEASON_YEAR": "2022-23",
+        "home": "BOS",
+        "away": "MIA",
+        "home_pts": 140,
+        "away_pts": 95
+      },
+      "expected": {
+        "elo_home_pre": 1512.0772979552141,
+        "elo_away_pre": 1518.1375355181106,
+        "p_home": 0.6319893678611695,
+        "elo_home_post": 1532.2773411350804,
+        "elo_away_post": 1497.9374923382443
+      }
+    },
+    {
+      "input": {
+        "GAME_DATE": "2023-10-25",
+        "SEASON_YEAR": "2023-24",
+        "home": "NYK",
+        "away": "BOS",
+        "home_pts": 104,
+        "away_pts": 108
+      },
+      "expected": {
+        "elo_home_pre": 1489.8388748950065,
+        "elo_away_pre": 1525.4580058513102,
+        "p_home": 0.5916054189959945,
+        "elo_home_post": 1481.9494722329941,
+        "elo_away_post": 1533.3474085133225
+      }
+    },
+    {
+      "input": {
+        "GAME_DATE": "2023-10-26",
+        "SEASON_YEAR": "2023-24",
+        "home": "MIA",
+        "away": "NYK",
+        "home_pts": 110,
+        "away_pts": 112
+      },
+      "expected": {
+        "elo_home_pre": 1499.7031192536833,
+        "elo_away_pre": 1481.9494722329941,
+        "p_home": 0.6632574381572623,
+        "elo_home_post": 1492.6269869011785,
+        "elo_away_post": 1489.025604585499
+      }
+    }
+  ],
+  "final_ratings": {
+    "BOS": 1533.3474085133225,
+    "NYK": 1489.025604585499,
+    "MIA": 1492.6269869011785
+  }
+}

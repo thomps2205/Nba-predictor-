@@ -2,3 +2,5 @@
 __pycache__/
 *.pyc
 .venv/
+third_party/
+data/
