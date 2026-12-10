@@ -1,1 +1,543 @@
-{"games": [{"id": "401937107", "time": "7:00", "hrec": "5-16", "arec": "12-11", "home": "CHA", "away": "NY", "home_name": "Charlotte Hornets", "away_name": "New York Knicks", "pts_home": 104.8, "pts_away": 104.2, "total": 209.0, "p_home": 0.52, "elo_prob": 0.604, "ml_prob": 0.339, "elo_home": 1447, "elo_away": 1554, "adj": 3.4, "line": {"details": "NY -4.5", "total": 207.5, "spread_home": 4.5, "ml_home": 151.0, "ml_away": -180.0, "ml_draw": null}}, {"id": "401937108", "time": "7:00", "hrec": "11-10", "arec": "8-14", "home": "ORL", "away": "CHI", "home_name": "Orlando Magic", "away_name": "Chicago Bulls", "pts_home": 114.8, "pts_away": 106.2, "total": 221.0, "p_home": 0.762, "elo_prob": 0.78, "ml_prob": 0.737, "elo_home": 1543, "elo_away": 1383, "adj": 0.0, "line": {"details": "ORL -8.5", "total": 222.5, "spread_home": -8.5, "ml_home": -352.0, "ml_away": 281.0, "ml_draw": null}}, {"id": "401937109", "time": "7:00", "hrec": "8-15", "arec": "9-14", "home": "WSH", "away": "IND", "home_name": "Washington Wizards", "away_name": "Indiana Pacers", "pts_home": 112.4, "pts_away": 114.7, "total": 227.1, "p_home": 0.425, "elo_prob": 0.502, "ml_prob": 0.391, "elo_home": 1332, "elo_away": 1431, "adj": 0.1, "line": {"details": "IND -5.5", "total": 233.5, "spread_home": 5.5, "ml_home": 179.0, "ml_away": -216.0, "ml_draw": null}}, {"id": "401938680", "time": "7:00", "hrec": "18-6", "arec": "14-8", "home": "PHI", "away": "DET", "home_name": "Philadelphia 76ers", "away_name": "Detroit Pistons", "pts_home": 101.6, "pts_away": 99.9, "total": 201.5, "p_home": 0.557, "elo_prob": 0.604, "ml_prob": 0.476, "elo_home": 1567, "elo_away": 1642, "adj": 2.2, "line": {"details": "PHI -4.5", "total": 213.5, "spread_home": -4.5, "ml_home": -190.0, "ml_away": 159.0, "ml_draw": null}}, {"id": "401937110", "time": "7:30", "hrec": "7-15", "arec": "7-17", "home": "BKN", "away": "NO", "home_name": "Brooklyn Nets", "away_name": "New Orleans Pelicans", "pts_home": 114.8, "pts_away": 113.5, "total": 228.3, "p_home": 0.544, "elo_prob": 0.564, "ml_prob": 0.54, "elo_home": 1371, "elo_away": 1356, "adj": -2.2, "line": {"details": "NO -1.5", "total": 228.5, "spread_home": 1.5, "ml_home": -107.0, "ml_away": -111.0, "ml_draw": null}}, {"id": "401937111", "time": "7:30", "hrec": "14-8", "arec": "10-13", "home": "MIA", "away": "CLE", "home_name": "Miami Heat", "away_name": "Cleveland Cavaliers", "pts_home": 120.2, "pts_away": 116.0, "total": 236.2, "p_home": 0.638, "elo_prob": 0.661, "ml_prob": 0.607, "elo_home": 1553, "elo_away": 1500, "adj": -0.5, "line": {"details": "MIA -1.5", "total": 233.5, "spread_home": -1.5, "ml_home": -120.0, "ml_away": 101.0, "ml_draw": null}}, {"id": "401937112", "time": "8:00", "hrec": "5-19", "arec": "9-13", "home": "MIL", "away": "TOR", "home_name": "Milwaukee Bucks", "away_name": "Toronto Raptors", "pts_home": 111.4, "pts_away": 116.6, "total": 227.9, "p_home": 0.333, "elo_prob": 0.396, "ml_prob": 0.314, "elo_home": 1343, "elo_away": 1495, "adj": -1.3, "line": {"details": "TOR -6.5", "total": 227.5, "spread_home": 6.5, "ml_home": 226.0, "ml_away": -276.0, "ml_draw": null}}, {"id": "401938765", "time": "8:00", "hrec": "12-10", "arec": "15-8", "home": "DAL", "away": "POR", "home_name": "Dallas Mavericks", "away_name": "Portland Trail Blazers", "pts_home": 107.8, "pts_away": 106.8, "total": 214.6, "p_home": 0.534, "elo_prob": 0.606, "ml_prob": 0.413, "elo_home": 1465, "elo_away": 1576, "adj": 3.6, "line": {"details": "DAL -1.5", "total": 226.5, "spread_home": -1.5, "ml_home": -119.0, "ml_away": 101.0, "ml_draw": null}}, {"id": "401937113", "time": "9:00", "hrec": "10-12", "arec": "11-12", "home": "PHX", "away": "OKC", "home_name": "Phoenix Suns", "away_name": "Oklahoma City Thunder", "pts_home": 111.4, "pts_away": 110.5, "total": 221.9, "p_home": 0.53, "elo_prob": 0.553, "ml_prob": 0.516, "elo_home": 1505, "elo_away": 1557, "adj": -0.1, "line": {"details": "OKC -3.5", "total": 222.5, "spread_home": 3.5, "ml_home": 140.0, "ml_away": -166.0, "ml_draw": null}}, {"id": "401937114", "time": "10:00", "hrec": "12-10", "arec": "12-9", "home": "GS", "away": "DEN", "home_name": "Golden State Warriors", "away_name": "Denver Nuggets", "pts_home": 112.4, "pts_away": 111.8, "total": 224.2, "p_home": 0.517, "elo_prob": 0.52, "ml_prob": 0.427, "elo_home": 1468, "elo_away": 1555, "adj": 0.1, "line": {"details": "DEN -1.5", "total": 232.5, "spread_home": 1.5, "ml_home": 103.0, "ml_away": -121.0, "ml_draw": null}}, {"id": "401937115", "time": "10:00", "hrec": "18-5", "arec": "6-18", "home": "LAL", "away": "UTAH", "home_name": "Los Angeles Lakers", "away_name": "Utah Jazz", "pts_home": 113.8, "pts_away": 105.4, "total": 219.2, "p_home": 0.76, "elo_prob": 0.782, "ml_prob": 0.834, "elo_home": 1630, "elo_away": 1366, "adj": -3.6, "line": {"details": "LAL -6.5", "total": 222.5, "spread_home": -6.5, "ml_home": -248.0, "ml_away": 205.0, "ml_draw": null}}, {"id": "401937116", "time": "10:00", "hrec": "2-20", "arec": "18-6", "home": "SAC", "away": "MIN", "home_name": "Sacramento Kings", "away_name": "Minnesota Timberwolves", "pts_home": 102.3, "pts_away": 113.2, "total": 215.6, "p_home": 0.182, "elo_prob": 0.244, "ml_prob": 0.205, "elo_home": 1281, "elo_away": 1625, "adj": 0.4, "line": {"details": "MIN -10.5", "total": 216.5, "spread_home": 10.5, "ml_home": 343.0, "ml_away": -440.0, "ml_draw": null}}, {"id": "401937117", "time": "10:30", "hrec": "5-17", "arec": "18-5", "home": "LAC", "away": "HOU", "home_name": "LA Clippers", "away_name": "Houston Rockets", "pts_home": 107.9, "pts_away": 115.3, "total": 223.1, "p_home": 0.268, "elo_prob": 0.338, "ml_prob": 0.25, "elo_home": 1430, "elo_away": 1658, "adj": -0.5, "line": {"details": "HOU -9.5", "total": 219.5, "spread_home": 9.5, "ml_home": 319.0, "ml_away": -405.0, "ml_draw": null}}], "table": [{"abbr": "SA", "name": "San Antonio Spurs", "color": "000000", "elo": 1716}, {"abbr": "BOS", "name": "Boston Celtics", "color": "008348", "elo": 1701}, {"abbr": "HOU", "name": "Houston Rockets", "color": "ce0e2d", "elo": 1658}, {"abbr": "DET", "name": "Detroit Pistons", "color": "1d428a", "elo": 1642}, {"abbr": "LAL", "name": "Los Angeles Lakers", "color": "552583", "elo": 1630}, {"abbr": "MIN", "name": "Minnesota Timberwolves", "color": "266092", "elo": 1625}, {"abbr": "ATL", "name": "Atlanta Hawks", "color": "c8102e", "elo": 1588}, {"abbr": "POR", "name": "Portland Trail Blazers", "color": "e03a3e", "elo": 1576}, {"abbr": "PHI", "name": "Philadelphia 76ers", "color": "1d428a", "elo": 1567}, {"abbr": "OKC", "name": "Oklahoma City Thunder", "color": "007ac1", "elo": 1557}, {"abbr": "DEN", "name": "Denver Nuggets", "color": "0e2240", "elo": 1555}, {"abbr": "NY", "name": "New York Knicks", "color": "1d428a", "elo": 1554}, {"abbr": "MIA", "name": "Miami Heat", "color": "98002e", "elo": 1553}, {"abbr": "ORL", "name": "Orlando Magic", "color": "0150b5", "elo": 1543}, {"abbr": "MEM", "name": "Memphis Grizzlies", "color": "5d76a9", "elo": 1514}, {"abbr": "PHX", "name": "Phoenix Suns", "color": "29127a", "elo": 1505}, {"abbr": "CLE", "name": "Cleveland Cavaliers", "color": "860038", "elo": 1500}, {"abbr": "TOR", "name": "Toronto Raptors", "color": "d91244", "elo": 1495}, {"abbr": "GS", "name": "Golden State Warriors", "color": "fdb927", "elo": 1468}, {"abbr": "DAL", "name": "Dallas Mavericks", "color": "0064b1", "elo": 1465}, {"abbr": "CHA", "name": "Charlotte Hornets", "color": "008ca8", "elo": 1447}, {"abbr": "IND", "name": "Indiana Pacers", "color": "0c2340", "elo": 1431}, {"abbr": "LAC", "name": "LA Clippers", "color": "12173f", "elo": 1430}, {"abbr": "CHI", "name": "Chicago Bulls", "color": "ce1141", "elo": 1383}, {"abbr": "BKN", "name": "Brooklyn Nets", "color": "000000", "elo": 1371}, {"abbr": "UTAH", "name": "Utah Jazz", "color": "4e008e", "elo": 1366}, {"abbr": "NO", "name": "New Orleans Pelicans", "color": "0a2240", "elo": 1356}, {"abbr": "MIL", "name": "Milwaukee Bucks", "color": "00471b", "elo": 1343}, {"abbr": "WSH", "name": "Washington Wizards", "color": "e31837", "elo": 1332}, {"abbr": "SAC", "name": "Sacramento Kings", "color": "5a2d81", "elo": 1281}], "elo": {"games": 2804, "through": "2026-12-08"}, "notes": {}, "date": "Thu Dec 10"}
+{
+ "date": "Thu Dec 10",
+ "games": [
+  {
+   "id": "401937107",
+   "time": "7:00",
+   "hrec": "5-16",
+   "arec": "12-11",
+   "home": "CHA",
+   "away": "NY",
+   "home_name": "Charlotte Hornets",
+   "away_name": "New York Knicks",
+   "pts_home": 104.8,
+   "pts_away": 104.2,
+   "total": 209.0,
+   "p_home": 0.52,
+   "elo_prob": 0.604,
+   "ml_prob": 0.339,
+   "elo_home": 1447,
+   "elo_away": 1554,
+   "adj": 3.4,
+   "line": {
+    "details": "NY -4.5",
+    "total": 207.5,
+    "spread_home": 4.5,
+    "ml_home": 151.0,
+    "ml_away": -180.0,
+    "ml_draw": null
+   }
+  },
+  {
+   "id": "401937108",
+   "time": "7:00",
+   "hrec": "11-10",
+   "arec": "8-14",
+   "home": "ORL",
+   "away": "CHI",
+   "home_name": "Orlando Magic",
+   "away_name": "Chicago Bulls",
+   "pts_home": 114.8,
+   "pts_away": 106.2,
+   "total": 221.0,
+   "p_home": 0.762,
+   "elo_prob": 0.78,
+   "ml_prob": 0.737,
+   "elo_home": 1543,
+   "elo_away": 1383,
+   "adj": 0.0,
+   "line": {
+    "details": "ORL -9.5",
+    "total": 221.5,
+    "spread_home": -9.5,
+    "ml_home": -352.0,
+    "ml_away": 281.0,
+    "ml_draw": null
+   }
+  },
+  {
+   "id": "401937109",
+   "time": "7:00",
+   "hrec": "8-15",
+   "arec": "9-14",
+   "home": "WSH",
+   "away": "IND",
+   "home_name": "Washington Wizards",
+   "away_name": "Indiana Pacers",
+   "pts_home": 112.4,
+   "pts_away": 114.7,
+   "total": 227.1,
+   "p_home": 0.425,
+   "elo_prob": 0.502,
+   "ml_prob": 0.391,
+   "elo_home": 1332,
+   "elo_away": 1431,
+   "adj": 0.1,
+   "line": {
+    "details": "IND -5.5",
+    "total": 233.5,
+    "spread_home": 5.5,
+    "ml_home": 170.0,
+    "ml_away": -204.0,
+    "ml_draw": null
+   }
+  },
+  {
+   "id": "401938680",
+   "time": "7:00",
+   "hrec": "18-6",
+   "arec": "14-8",
+   "home": "PHI",
+   "away": "DET",
+   "home_name": "Philadelphia 76ers",
+   "away_name": "Detroit Pistons",
+   "pts_home": 101.8,
+   "pts_away": 99.9,
+   "total": 201.7,
+   "p_home": 0.563,
+   "elo_prob": 0.61,
+   "ml_prob": 0.476,
+   "elo_home": 1567,
+   "elo_away": 1642,
+   "adj": 2.5,
+   "line": {
+    "details": "PHI -4.5",
+    "total": 213.5,
+    "spread_home": -4.5,
+    "ml_home": -190.0,
+    "ml_away": 159.0,
+    "ml_draw": null
+   }
+  },
+  {
+   "id": "401937110",
+   "time": "7:30",
+   "hrec": "7-15",
+   "arec": "7-17",
+   "home": "BKN",
+   "away": "NO",
+   "home_name": "Brooklyn Nets",
+   "away_name": "New Orleans Pelicans",
+   "pts_home": 114.8,
+   "pts_away": 113.5,
+   "total": 228.3,
+   "p_home": 0.544,
+   "elo_prob": 0.564,
+   "ml_prob": 0.54,
+   "elo_home": 1371,
+   "elo_away": 1356,
+   "adj": -2.2,
+   "line": {
+    "details": "NO -1.5",
+    "total": 228.5,
+    "spread_home": 1.5,
+    "ml_home": -103.0,
+    "ml_away": -115.0,
+    "ml_draw": null
+   }
+  },
+  {
+   "id": "401937111",
+   "time": "7:30",
+   "hrec": "14-8",
+   "arec": "10-13",
+   "home": "MIA",
+   "away": "CLE",
+   "home_name": "Miami Heat",
+   "away_name": "Cleveland Cavaliers",
+   "pts_home": 120.2,
+   "pts_away": 116.0,
+   "total": 236.2,
+   "p_home": 0.638,
+   "elo_prob": 0.661,
+   "ml_prob": 0.607,
+   "elo_home": 1553,
+   "elo_away": 1500,
+   "adj": -0.5,
+   "line": {
+    "details": "MIA -1.5",
+    "total": 233.5,
+    "spread_home": -1.5,
+    "ml_home": null,
+    "ml_away": null,
+    "ml_draw": null
+   }
+  },
+  {
+   "id": "401937112",
+   "time": "8:00",
+   "hrec": "5-19",
+   "arec": "9-13",
+   "home": "MIL",
+   "away": "TOR",
+   "home_name": "Milwaukee Bucks",
+   "away_name": "Toronto Raptors",
+   "pts_home": 111.4,
+   "pts_away": 116.6,
+   "total": 227.9,
+   "p_home": 0.333,
+   "elo_prob": 0.396,
+   "ml_prob": 0.314,
+   "elo_home": 1343,
+   "elo_away": 1495,
+   "adj": -1.3,
+   "line": {
+    "details": "TOR -6.5",
+    "total": 227.5,
+    "spread_home": 6.5,
+    "ml_home": 226.0,
+    "ml_away": -276.0,
+    "ml_draw": null
+   }
+  },
+  {
+   "id": "401938765",
+   "time": "8:00",
+   "hrec": "12-10",
+   "arec": "15-8",
+   "home": "DAL",
+   "away": "POR",
+   "home_name": "Dallas Mavericks",
+   "away_name": "Portland Trail Blazers",
+   "pts_home": 107.8,
+   "pts_away": 106.8,
+   "total": 214.6,
+   "p_home": 0.534,
+   "elo_prob": 0.606,
+   "ml_prob": 0.413,
+   "elo_home": 1465,
+   "elo_away": 1576,
+   "adj": 3.6,
+   "line": {
+    "details": "DAL -1.5",
+    "total": 226.5,
+    "spread_home": -1.5,
+    "ml_home": -119.0,
+    "ml_away": 101.0,
+    "ml_draw": null
+   }
+  },
+  {
+   "id": "401937113",
+   "time": "9:00",
+   "hrec": "10-12",
+   "arec": "11-12",
+   "home": "PHX",
+   "away": "OKC",
+   "home_name": "Phoenix Suns",
+   "away_name": "Oklahoma City Thunder",
+   "pts_home": 111.4,
+   "pts_away": 110.5,
+   "total": 221.9,
+   "p_home": 0.53,
+   "elo_prob": 0.553,
+   "ml_prob": 0.516,
+   "elo_home": 1505,
+   "elo_away": 1557,
+   "adj": -0.1,
+   "line": {
+    "details": "OKC -3.5",
+    "total": 223.5,
+    "spread_home": 3.5,
+    "ml_home": 140.0,
+    "ml_away": -166.0,
+    "ml_draw": null
+   }
+  },
+  {
+   "id": "401937114",
+   "time": "10:00",
+   "hrec": "12-10",
+   "arec": "12-9",
+   "home": "GS",
+   "away": "DEN",
+   "home_name": "Golden State Warriors",
+   "away_name": "Denver Nuggets",
+   "pts_home": 112.4,
+   "pts_away": 111.8,
+   "total": 224.2,
+   "p_home": 0.517,
+   "elo_prob": 0.52,
+   "ml_prob": 0.427,
+   "elo_home": 1468,
+   "elo_away": 1555,
+   "adj": 0.1,
+   "line": {
+    "details": "DEN -1.5",
+    "total": 232.5,
+    "spread_home": 1.5,
+    "ml_home": 103.0,
+    "ml_away": -121.0,
+    "ml_draw": null
+   }
+  },
+  {
+   "id": "401937115",
+   "time": "10:00",
+   "hrec": "18-5",
+   "arec": "6-18",
+   "home": "LAL",
+   "away": "UTAH",
+   "home_name": "Los Angeles Lakers",
+   "away_name": "Utah Jazz",
+   "pts_home": 113.8,
+   "pts_away": 105.4,
+   "total": 219.2,
+   "p_home": 0.76,
+   "elo_prob": 0.782,
+   "ml_prob": 0.834,
+   "elo_home": 1630,
+   "elo_away": 1366,
+   "adj": -3.6,
+   "line": {
+    "details": "LAL -6.5",
+    "total": 222.5,
+    "spread_home": -6.5,
+    "ml_home": -248.0,
+    "ml_away": 205.0,
+    "ml_draw": null
+   }
+  },
+  {
+   "id": "401937116",
+   "time": "10:00",
+   "hrec": "2-20",
+   "arec": "18-6",
+   "home": "SAC",
+   "away": "MIN",
+   "home_name": "Sacramento Kings",
+   "away_name": "Minnesota Timberwolves",
+   "pts_home": 102.3,
+   "pts_away": 113.2,
+   "total": 215.6,
+   "p_home": 0.182,
+   "elo_prob": 0.244,
+   "ml_prob": 0.205,
+   "elo_home": 1281,
+   "elo_away": 1625,
+   "adj": 0.4,
+   "line": {
+    "details": "MIN -10.5",
+    "total": 216.5,
+    "spread_home": 10.5,
+    "ml_home": 343.0,
+    "ml_away": -440.0,
+    "ml_draw": null
+   }
+  },
+  {
+   "id": "401937117",
+   "time": "10:30",
+   "hrec": "5-17",
+   "arec": "18-5",
+   "home": "LAC",
+   "away": "HOU",
+   "home_name": "LA Clippers",
+   "away_name": "Houston Rockets",
+   "pts_home": 107.9,
+   "pts_away": 115.3,
+   "total": 223.1,
+   "p_home": 0.268,
+   "elo_prob": 0.338,
+   "ml_prob": 0.25,
+   "elo_home": 1430,
+   "elo_away": 1658,
+   "adj": -0.5,
+   "line": {
+    "details": "HOU -9.5",
+    "total": 220.5,
+    "spread_home": 9.5,
+    "ml_home": 319.0,
+    "ml_away": -405.0,
+    "ml_draw": null
+   }
+  }
+ ],
+ "table": [
+  {
+   "abbr": "SA",
+   "name": "San Antonio Spurs",
+   "color": "000000",
+   "elo": 1716
+  },
+  {
+   "abbr": "BOS",
+   "name": "Boston Celtics",
+   "color": "008348",
+   "elo": 1701
+  },
+  {
+   "abbr": "HOU",
+   "name": "Houston Rockets",
+   "color": "ce0e2d",
+   "elo": 1658
+  },
+  {
+   "abbr": "DET",
+   "name": "Detroit Pistons",
+   "color": "1d428a",
+   "elo": 1642
+  },
+  {
+   "abbr": "LAL",
+   "name": "Los Angeles Lakers",
+   "color": "552583",
+   "elo": 1630
+  },
+  {
+   "abbr": "MIN",
+   "name": "Minnesota Timberwolves",
+   "color": "266092",
+   "elo": 1625
+  },
+  {
+   "abbr": "ATL",
+   "name": "Atlanta Hawks",
+   "color": "c8102e",
+   "elo": 1588
+  },
+  {
+   "abbr": "POR",
+   "name": "Portland Trail Blazers",
+   "color": "e03a3e",
+   "elo": 1576
+  },
+  {
+   "abbr": "PHI",
+   "name": "Philadelphia 76ers",
+   "color": "1d428a",
+   "elo": 1567
+  },
+  {
+   "abbr": "OKC",
+   "name": "Oklahoma City Thunder",
+   "color": "007ac1",
+   "elo": 1557
+  },
+  {
+   "abbr": "DEN",
+   "name": "Denver Nuggets",
+   "color": "0e2240",
+   "elo": 1555
+  },
+  {
+   "abbr": "NY",
+   "name": "New York Knicks",
+   "color": "1d428a",
+   "elo": 1554
+  },
+  {
+   "abbr": "MIA",
+   "name": "Miami Heat",
+   "color": "98002e",
+   "elo": 1553
+  },
+  {
+   "abbr": "ORL",
+   "name": "Orlando Magic",
+   "color": "0150b5",
+   "elo": 1543
+  },
+  {
+   "abbr": "MEM",
+   "name": "Memphis Grizzlies",
+   "color": "5d76a9",
+   "elo": 1514
+  },
+  {
+   "abbr": "PHX",
+   "name": "Phoenix Suns",
+   "color": "29127a",
+   "elo": 1505
+  },
+  {
+   "abbr": "CLE",
+   "name": "Cleveland Cavaliers",
+   "color": "860038",
+   "elo": 1500
+  },
+  {
+   "abbr": "TOR",
+   "name": "Toronto Raptors",
+   "color": "d91244",
+   "elo": 1495
+  },
+  {
+   "abbr": "GS",
+   "name": "Golden State Warriors",
+   "color": "fdb927",
+   "elo": 1468
+  },
+  {
+   "abbr": "DAL",
+   "name": "Dallas Mavericks",
+   "color": "0064b1",
+   "elo": 1465
+  },
+  {
+   "abbr": "CHA",
+   "name": "Charlotte Hornets",
+   "color": "008ca8",
+   "elo": 1447
+  },
+  {
+   "abbr": "IND",
+   "name": "Indiana Pacers",
+   "color": "0c2340",
+   "elo": 1431
+  },
+  {
+   "abbr": "LAC",
+   "name": "LA Clippers",
+   "color": "12173f",
+   "elo": 1430
+  },
+  {
+   "abbr": "CHI",
+   "name": "Chicago Bulls",
+   "color": "ce1141",
+   "elo": 1383
+  },
+  {
+   "abbr": "BKN",
+   "name": "Brooklyn Nets",
+   "color": "000000",
+   "elo": 1371
+  },
+  {
+   "abbr": "UTAH",
+   "name": "Utah Jazz",
+   "color": "4e008e",
+   "elo": 1366
+  },
+  {
+   "abbr": "NO",
+   "name": "New Orleans Pelicans",
+   "color": "0a2240",
+   "elo": 1356
+  },
+  {
+   "abbr": "MIL",
+   "name": "Milwaukee Bucks",
+   "color": "00471b",
+   "elo": 1343
+  },
+  {
+   "abbr": "WSH",
+   "name": "Washington Wizards",
+   "color": "e31837",
+   "elo": 1332
+  },
+  {
+   "abbr": "SAC",
+   "name": "Sacramento Kings",
+   "color": "5a2d81",
+   "elo": 1281
+  }
+ ],
+ "elo": {
+  "games": 2804,
+  "through": "2026-12-08"
+ },
+ "notes": {}
+}
