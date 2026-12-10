@@ -140,10 +140,12 @@ tr.out{opacity:.4}
 .rung.long{border-color:rgba(var(--accent-2-rgb),.55)}
 .rung.long .num{color:var(--accent-2)}
 .bright{display:grid;gap:8px}
-.bfig{position:relative;height:120px}
+.bfig{position:relative;height:230px}
 .bfig svg{position:absolute;inset:0;width:100%;height:100%}
 .bfig text{font-family:var(--font-mono);font-size:10px;fill:var(--text-tertiary)}
 .bfig .val{fill:var(--text);font-size:11px}
+#chart .opp,.bfig .opp{fill:var(--text-secondary);font-size:10px}
+#chart .val.in,.bfig .val.in{fill:var(--bg);font-weight:600}
 .wo{font-size:.75rem;color:var(--text-secondary);margin-top:6px}
 .wo b{color:var(--warning);font-family:var(--font-mono);font-weight:500}
 .btn.sm{min-height:36px;padding:0 12px;font-size:.75rem;margin-top:8px}
@@ -184,7 +186,7 @@ button.rung:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hits .lbl{font-size:.75rem;color:var(--text-tertiary)}
 .hits .mini{font:500 .75rem var(--font-mono);color:var(--text-tertiary)}
 .good{color:var(--success)}.bad{color:var(--error)}
-#chartbox{position:relative;min-height:300px}
+#chartbox{position:relative;min-height:340px}
 #chart{position:absolute;inset:0;width:100%;height:100%}
 #chart text{font-family:var(--font-mono);font-size:11px;fill:var(--text-tertiary)}
 #chart .val{fill:var(--text);font-size:12px}
@@ -229,7 +231,7 @@ button.rung:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .h0{background:rgba(var(--error-rgb),.22);color:var(--error)}
 .more{margin-top:10px}
 @media(max-width:999px){.rs{grid-template-columns:minmax(0,1fr)}.rside{position:static}#sbody{max-height:none}}
-@media(max-width:599px){.rmain,.finder{padding:12px}.pname{font-size:1.2rem}.hits .big{font-size:1.4rem}.ft th:nth-child(6),.ft td:nth-child(6),.ft th:nth-child(8),.ft td:nth-child(8){display:none}.ft td.hr span{min-width:2.9em}.ft th,.ft td{padding:6px 3px}.fhead select{flex:1 1 40%}#chartbox{min-height:240px}}
+@media(max-width:599px){.rmain,.finder{padding:12px}.pname{font-size:1.2rem}.hits .big{font-size:1.4rem}.ft th:nth-child(6),.ft td:nth-child(6),.ft th:nth-child(8),.ft td:nth-child(8){display:none}.ft td.hr span{min-width:2.9em}.ft th,.ft td{padding:6px 3px}.fhead select{flex:1 1 40%}#chartbox{min-height:300px}}
 /* elo + record */
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:14px}
 .panel{padding:16px}
@@ -293,7 +295,7 @@ footer{border-top:1px solid var(--border);margin-top:28px;padding:18px 0 28px}
 
 <section id="boosts" class="view" hidden>
   <h2>Injury boosts</h2>
-  <p>Players whose minutes and numbers should rise tonight because teammates who've been playing are out. The model hands the missing minutes, shots and assists to the players still available, then gives the chance of reaching each milestone (like "4+ assists"). Each chart shows the last 10 games against the milestone you tap; bars outlined in amber, with a ring underneath, are games the injured teammate missed. Compare the fair odds with your sportsbook's price: a leg is only worth it if the book pays more than fair.</p>
+  <p>Players whose minutes and numbers should rise tonight because teammates who've been playing are out. The model hands the missing minutes, shots and assists to the players still available, then gives the chance of reaching each milestone (like "4+ assists"). Each chart shows the last 10 games against the milestone you tap; bars outlined in amber, with an amber dot under them, are games the injured teammate missed. The logo under each bar is the opponent; @ means a road game. Compare the fair odds with your sportsbook's price: a leg is only worth it if the book pays more than fair.</p>
   <div class="tabs" id="btabs" role="group" aria-label="Stat"></div>
   <div class="bgroups" id="bgroups"></div>
   <p class="note">Built from the ESPN injury report; ESPN doesn't post starting lineups before tip-off, so late scratches won't show until the report updates. Questionable players count as a 50% chance to sit. Only absences of players who appeared in at least 3 of the team's last 10 games count, because long-term injuries are already in teammates' recent numbers. Rebound and assist chances use a Poisson count model, points use the projection with last-10 spread. This tab hasn't been tested against real results yet.</p>
@@ -423,6 +425,8 @@ if(!still){document.querySelectorAll('[data-n]').forEach(el=>{const n=+el.datase
 if(matchMedia('(hover: hover)').matches&&!still){let raf=0,ev=null;
  document.addEventListener('pointermove',e=>{ev=e;if(raf)return;raf=requestAnimationFrame(()=>{raf=0;const c=ev.target.closest&&ev.target.closest('.card');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(ev.clientX-r.left)+'px');c.style.setProperty('--my',(ev.clientY-r.top)+'px')})},{passive:true})}
 /* ===== prop research ===== */
+{const L=D.logos||{};const d=document.createElement('div');d.setAttribute('aria-hidden','true');d.style.cssText='position:absolute;width:0;height:0;overflow:hidden';
+ d.innerHTML='<svg width="0" height="0"><defs>'+Object.entries(L).map(([k,v])=>/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v)?`<symbol id="lg-${esc(k)}" viewBox="0 0 48 48"><image href="${v}" width="48" height="48"/></symbol>`:'').join('')+'</defs></svg>';document.body.appendChild(d)}
 const R=D.research,C=R.cols,ci=Object.fromEntries(C.map((c,i)=>[c,i]));
 const MKS=[['PTS','Points',['pts']],['REB','Rebounds',['reb']],['AST','Assists',['ast']],['TPM','3PM',['tpm']],['PRA','Pts+Reb+Ast',['pts','reb','ast']],['PA','Pts+Ast',['pts','ast']],['PR','Pts+Reb',['pts','reb']],['RA','Reb+Ast',['reb','ast']],['STL','Steals',['stl']],['BLK','Blocks',['blk']],['SB','Stl+Blk',['stl','blk']],['TOV','Turnovers',['tov']]];
 const MKI=Object.fromEntries(MKS.map(m=>[m[0],m]));
@@ -458,23 +462,34 @@ const drawTabs=()=>{$('mtabs').innerHTML=MKS.map(m=>`<button type="button" role=
 const drawHits=()=>{const p=pl(),line=curLine(),r=rate(win(p,S.w),S.mk,line);
  const other=['L5','L10','L20','H2H','SZN'].filter(w=>w!==S.w).map(w=>{const x=rate(win(p,w),S.mk,line);return x.n?`<span class="mini">${w==='SZN'?'Season':w} <span class="${x.p>=.55?'good':x.p<=.45?'bad':''}">${pct(x.p)}</span></span>`:''}).join('');
  $('hits').innerHTML=`<div><span class="big ${r.p>=.55?'good':r.p<=.45?'bad':''}">${r.n?pct(r.p):'–'}</span> <span class="lbl">over ${line} in ${r.h} of ${r.n}${S.w==='H2H'?' vs '+esc(p.o):''}</span></div>${other}`};
-const drawChart=()=>{const s=$('chart'),W=s.clientWidth,H=s.clientHeight;if(!W)return;const p=pl(),line=curLine();
- const rows=win(p,S.w).slice(0,30).reverse(),parts=MKI[S.mk][2];if(!rows.length){s.innerHTML='';return}
- const vals=rows.map(r=>val(r,S.mk)),top=Math.max(line*1.25,...vals,1);
- const ml=30,mr=8,mt=22,mb=W<520?30:40,cw=W-ml-mr,ch=H-mt-mb,n=rows.length,gap=Math.max(2,Math.min(8,cw/n*.18)),bw=cw/n-gap;
- const y=v=>mt+ch-(v/top)*ch;let o='';
- const ticks=[0,top/4,top/2,top*3/4].map(v=>Math.round(v));
- ticks.forEach(t=>{o+=`<line x1="${ml}" x2="${W-mr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--border)"/><text x="${ml-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`});
- rows.forEach((r,i)=>{const x=ml+i*(cw/n)+gap/2,v=vals[i],hit=v>line;let acc=0;
-  parts.forEach((k,j)=>{const pv=r[ci[k]];if(!pv)return;const y0=y(acc+pv),h=y(acc)-y0;
-   o+=`<rect x="${x}" y="${y0}" width="${bw}" height="${Math.max(h,0)}" rx="${j===parts.length-1?3:0}" fill="${hit?'var(--success)':'var(--error)'}" opacity="${parts.length>1?(1-j*.22):.95}"/>`;
-   if(parts.length>1&&h>16&&bw>22)o+=`<text class="seg" x="${x+bw/2}" y="${y0+h/2+4}" text-anchor="middle">${pv}</text>`;acc+=pv});
-  if(v===0)o+=`<rect x="${x}" y="${y(0)-2}" width="${bw}" height="2" fill="var(--error)"/>`;
-  if(bw>14)o+=`<text class="val" x="${x+bw/2}" y="${y(v)-6}" text-anchor="middle">${v}</text>`;
-  const every=n>20?(W<520?5:3):n>=8&&W<520?2:1;
-  if(i%every===0||i===n-1){const d=r[ci.d].slice(5).replace('-','/');o+=`<text x="${x+bw/2}" y="${H-mb+14}" text-anchor="middle">${d}</text>`;if(W>=520)o+=`<text x="${x+bw/2}" y="${H-mb+28}" text-anchor="middle">${r[ci.away]?'@':'vs'} ${esc(r[ci.opp])}</text>`}});
- o+=`<line x1="${ml}" x2="${W-mr}" y1="${y(line)}" y2="${y(line)}" stroke="var(--vegas)" stroke-width="1.5" stroke-dasharray="5 4"/><rect x="${W-mr-40}" y="${y(line)-9}" width="40" height="18" rx="4" fill="var(--vegas)"/><text x="${W-mr-20}" y="${y(line)+4}" text-anchor="middle" style="fill:var(--bg);font-size:11px">${line}</text>`;
+/* shared game-by-game chart: bars vs a dashed line, opponent logo + team + date under each bar */
+const barChart=(s,rows,mk,line,opt={})=>{const W=s.clientWidth,H=s.clientHeight;if(!W||!rows.length){s.innerHTML='';return}
+ const parts=opt.stack?MKI[mk][2]:[null],vals=rows.map(r=>val(r,mk)),top=Math.max(line*1.2,...vals,1)*1.08;
+ const n=rows.length,ml=26,mr=6,mt=18,lg=Math.max(12,Math.min(22,(W-ml-mr)/n*.55)),mb=lg+(opt.miss?14:8)+28,cw=W-ml-mr,ch=H-mt-mb,gap=Math.max(3,Math.min(10,cw/n*.22)),bw=cw/n-gap;
+ const y=v=>mt+ch-(v/top)*ch,ly=y(line);let o='';
+ const step=top>40?10:top>16?5:top>8?2:1;
+ for(let v=0;v<=top;v+=step)o+=`<line x1="${ml}" x2="${W-mr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)"/><text x="${ml-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+ const datesEvery=Math.ceil(38/(cw/n));
+ rows.forEach((r,i)=>{const x=ml+i*(cw/n)+gap/2,cx=x+bw/2,v=vals[i],hit=v>line,miss=opt.miss&&opt.miss(r);let acc=0;
+  const fill=hit?'var(--success)':'var(--error)';
+  if(opt.stack&&parts.length>1){parts.forEach((k,j)=>{const pv=r[ci[k]];if(!pv)return;const y0=y(acc+pv),h=y(acc)-y0;
+    o+=`<rect x="${x}" y="${y0}" width="${bw}" height="${h}" fill="${fill}" opacity="${1-j*.22}"/>`;
+    if(h>16&&bw>22)o+=`<text class="seg" x="${cx}" y="${y0+h/2+4}" text-anchor="middle">${pv}</text>`;acc+=pv})}
+  else o+=`<rect x="${x}" y="${y(v)}" width="${bw}" height="${Math.max(y(0)-y(v),2)}" rx="3" fill="${fill}"/>`;
+  if(miss)o+=`<rect x="${x-1}" y="${y(v)-1}" width="${bw+2}" height="${y(0)-y(v)+2}" rx="4" fill="none" stroke="var(--warning)" stroke-width="2"/>`;
+  /* value label: above the bar, or inside it when it would sit on the line */
+  let vy=y(v)-5,cls='val';if(Math.abs(vy-4-ly)<9&&y(0)-y(v)>18){vy=y(v)+14;cls='val in'}
+  if(bw>11)o+=`<text class="${cls}" x="${cx}" y="${vy}" text-anchor="middle">${v}</text>`;
+  let yy=y(0)+4;
+  if(opt.miss){if(miss)o+=`<circle cx="${cx}" cy="${yy+5}" r="3.5" fill="var(--warning)"/>`;yy+=12}
+  const opp=r[ci.opp];o+=`<use href="#lg-${esc(opp)}" x="${cx-lg/2}" y="${yy}" width="${lg}" height="${lg}"/><title>${r[ci.away]?'at':'vs'} ${esc(opp)}, ${r[ci.d]}: ${v}</title>`;
+  o+=`<text class="opp" x="${cx}" y="${yy+lg+11}" text-anchor="middle">${r[ci.away]?'@':''}${esc(opp)}</text>`;
+  if(i%datesEvery===(n-1)%datesEvery)o+=`<text x="${cx}" y="${yy+lg+23}" text-anchor="middle">${r[ci.d].slice(5).replace('-','/')}</text>`});
+ o+=`<line x1="${ml}" x2="${W-mr}" y1="${ly}" y2="${ly}" stroke="var(--vegas)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+ const lab=opt.label||String(line),lw=lab.length*7+12;
+ o+=`<rect x="${W-mr-lw}" y="${ly-20}" width="${lw}" height="16" rx="4" fill="var(--vegas)"/><text x="${W-mr-lw/2}" y="${ly-8}" text-anchor="middle" style="fill:var(--bg);font-size:11px">${esc(lab)}</text>`;
  s.innerHTML=o};
+const drawChart=()=>{const p=pl();barChart($('chart'),win(p,S.w).slice(0,30).reverse(),S.mk,curLine(),{stack:true,label:'O '+curLine()})};
 const drawSupp=()=>{const rows=win(pl(),S.w),sum=k=>rows.reduce((s,r)=>s+r[ci[k]],0),n=rows.length||1,f=x=>(x/n).toFixed(1);
  const v=rows.map(r=>val(r,S.mk));
  const pc=(m,a)=>a?Math.round(m/a*100)+'%':'–';
@@ -530,17 +545,8 @@ drawR();
 const byName=new Map(R.players.map(p=>[p.t+'|'+p.n,p]));
 const absentDates=o=>{const outs=o.out.map(x=>byName.get(o.t+'|'+x.n)).filter(Boolean);
  return {outs,f:d=>outs.filter(q=>!q.log.some(r=>r[ci.d]===d)).map(q=>q.n)}};
-const miniChart=(s,o)=>{const W=s.clientWidth,H=s.clientHeight;if(!W)return;const p=byName.get(o.t+'|'+o.n);if(!p){s.innerHTML='';return}
- const k=+s.dataset.k,line=BL[k]-.5,rows=p.log.slice(0,10).reverse(),mk=o.m,ab=absentDates(o);
- const vals=rows.map(r=>val(r,mk)),top=Math.max(line*1.3,...vals,1),ml=4,mr=4,mt=16,mb=30,cw=W-ml-mr,ch=H-mt-mb,n=rows.length,gap=Math.max(3,cw/n*.2),bw=cw/n-gap;
- const y=v=>mt+ch-(v/top)*ch;let g='';
- rows.forEach((r,i)=>{const x=ml+i*(cw/n)+gap/2,v=vals[i],hit=v>line,miss=ab.f(r[ci.d]).length>0;
-  g+=`<rect x="${x}" y="${y(v)}" width="${bw}" height="${Math.max(y(0)-y(v),2)}" rx="3" fill="${hit?'var(--success)':'var(--error)'}"${miss?' stroke="var(--warning)" stroke-width="2"':''}/>`;
-  if(bw>12)g+=`<text class="val" x="${x+bw/2}" y="${y(v)-4}" text-anchor="middle">${v}</text>`;
-  if(miss)g+=`<circle cx="${x+bw/2}" cy="${H-mb+8}" r="4" fill="none" stroke="var(--warning)" stroke-width="2"/>`;
-  if(i%(W<360?2:1)===0)g+=`<text x="${x+bw/2}" y="${H-4}" text-anchor="middle">${r[ci.d].slice(5).replace('-','/')}</text>`});
- g+=`<line x1="${ml}" x2="${W-mr}" y1="${y(line)}" y2="${y(line)}" stroke="var(--vegas)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
- s.innerHTML=g};
+const miniChart=(s,o)=>{const p=byName.get(o.t+'|'+o.n);if(!p){s.innerHTML='';return}const k=+s.dataset.k,ab=absentDates(o);
+ barChart(s,p.log.slice(0,10).reverse(),o.m,BL[k]-.5,{miss:r=>ab.outs.length&&ab.f(r[ci.d]).length>0,label:BL[k]+'+'})};
 const woText=o=>{const p=byName.get(o.t+'|'+o.n);if(!p)return '';const ab=absentDates(o);if(!ab.outs.length)return '';
  const sz=p.log.filter(r=>r[ci.d]>=SEASON0),wo=sz.filter(r=>ab.f(r[ci.d]).length),wi=sz.filter(r=>!ab.f(r[ci.d]).length);
  const a=rs=>mean(rs.map(r=>val(r,o.m))).toFixed(1),mn=rs=>mean(rs.map(r=>r[ci.min])).toFixed(0);

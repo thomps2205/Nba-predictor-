@@ -10,7 +10,7 @@ from pathlib import Path
 here = Path(__file__).parent
 d = json.loads((here / "slate.json").read_text())
 d.pop("notes", None)
-for key, name in (("props", "props.json"), ("opps", "opps.json"), ("research", "research.json")):
+for key, name in (("props", "props.json"), ("opps", "opps.json"), ("research", "research.json"), ("logos", "logos.json")):
     f = here / name
     d[key] = json.loads(f.read_text()) if f.exists() else ({} if key == "props" else [])
 (here / "data.json").write_text(json.dumps(d, separators=(",", ":")))
