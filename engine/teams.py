@@ -478,3 +478,20 @@ def elo_blend(lg: League, game: dict, proj: dict, elo_ratings: dict, gp: int) ->
     out["home_win_prob"] = norm_cdf(margin / cfg(lg.key)["sigma"])
     out.update(elo_home=rh, elo_away=ra, elo_w=w, elo_prob=norm_cdf((m_elo + adj) / cfg(lg.key)["sigma"]))
     return out
+
+
+def ml_combine(lg: League, proj: dict, p_ml: float, w: float) -> dict:
+    """Mix the tree model's home win probability into the (Elo-blended) projection with weight w, and move the
+    spread to match. The projected total is unchanged."""
+    from statistics import NormalDist
+
+    if not proj or w <= 0:
+        return proj
+    p = min(max(w * p_ml + (1 - w) * proj["home_win_prob"], 0.01), 0.99)
+    margin = cfg(lg.key)["sigma"] * NormalDist().inv_cdf(p)
+    out = dict(proj)
+    out.setdefault("model_raw", {"pts_home": proj["pts_home"], "pts_away": proj["pts_away"],
+                                 "spread_home": proj["spread_home"], "total": proj["total"]})
+    out.update(pts_home=(proj["total"] + margin) / 2, pts_away=(proj["total"] - margin) / 2, spread_home=-margin,
+               home_win_prob=p, ml_prob=p_ml, ml_w=w)
+    return out

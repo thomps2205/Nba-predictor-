@@ -30,6 +30,8 @@ import engine.parlays
 import engine.props
 import engine.elo
 import engine.elo_live
+import engine.ml_features
+import engine.ml_model
 import engine.teams
 import engine.ufc
 import engine.ufc_props
@@ -42,7 +44,7 @@ import engine.report
 import engine.grade
 import engine.ui
 
-_ENGINE = [engine.common, engine.decide, engine.espn, engine.elo, engine.elo_live, engine.teams, engine.props, engine.streaks, engine.lines, engine.news, engine.ufc,
+_ENGINE = [engine.common, engine.decide, engine.espn, engine.elo, engine.elo_live, engine.ml_features, engine.ml_model, engine.teams, engine.props, engine.streaks, engine.lines, engine.news, engine.ufc,
            engine.ufc_props, engine.parlays, engine.challenge, engine.feedback, engine.learner, engine.ui, engine.report, engine.grade]  # dependency order
 
 
@@ -67,7 +69,7 @@ def _refresh_engine() -> None:
 
 _refresh_engine()
 
-from engine import decide, elo_live, grade, report, espn, lines as linesmod, news as newsmod, parlays, props as propmod, teams, streaks as streakmod, challenge as chmod, feedback as fbmod, learner as lrn, ufc, ufc_props  # noqa: E402
+from engine import decide, elo_live, ml_features, ml_model, grade, report, espn, lines as linesmod, news as newsmod, parlays, props as propmod, teams, streaks as streakmod, challenge as chmod, feedback as fbmod, learner as lrn, ufc, ufc_props  # noqa: E402
 from engine.common import ET, NOTES, cache_fresh, clear_disk_cache, fmt_spread, ml_to_prob, norm_name  # noqa: E402
 from engine.espn import LEAGUES, League  # noqa: E402
 from engine.ui import (CSS, H, avatar_html, edge_badge, empty_card, esc, ladder_html,  # noqa: E402
@@ -238,6 +240,21 @@ def compute_slate(lg_key: str, game_ids: tuple, q: float, inj_sig: tuple, tick: 
             if g["id"] in projections:
                 gp = min((profiles.get(g["home"]["id"]) or {}).get("gp", 0), (profiles.get(g["away"]["id"]) or {}).get("gp", 0))
                 projections[g["id"]] = teams.elo_blend(lg_, g, projections[g["id"]], elo_info["ratings"], gp)
+    ml = ml_model.load() if elo_info else None
+    if ml and ml.get("xgb_weight", 0) > 0:  # NBA: mix in the tree model (season stats + rest + Elo)
+        for g in _games:
+            if g["id"] not in projections:
+                continue
+            try:
+                hid, aid = str(g["home"]["id"]), str(g["away"]["id"])
+                side = {t: ml_features.from_espn(espn._team_stat_map(espn.team_statistics(lg_, t)), profiles[t],
+                                                 g["date"] or slate_day) for t in (hid, aid)}
+                eh, ea = elo_info["ratings"][hid], elo_info["ratings"][aid]
+                x = ml_features.game_vector(side[hid], side[aid]) + [eh, ea, eh - ea]
+                projections[g["id"]] = teams.ml_combine(lg_, projections[g["id"]], ml_model.predict(ml, x),
+                                                        ml["xgb_weight"])
+            except Exception as e:  # noqa: BLE001
+                NOTES["ml"] = f"Stats model skipped for some games ({type(e).__name__}); Elo blend used."
     if lg_key in teams.BLEND:  # college: blend with the betting line (model weight grows with games played)
         for g in _games:
             if g["id"] in projections:
@@ -296,6 +313,10 @@ def matchup_card(g: dict, p: dict | None, b2b: set[str], kind: str, badge: str =
         fav, fp = (h, p["elo_prob"]) if p["elo_prob"] >= 0.5 else (a, 1 - p["elo_prob"])
         tags += (f'<span class="pill info" title="Elo {h["abbr"]} {p["elo_home"]:.0f} · {a["abbr"]} '
                  f'{p["elo_away"]:.0f}; {p["elo_w"] * 100:.0f}% of the spread">Elo {esc(fav["abbr"])} {fp * 100:.0f}%</span>')
+    if p and p.get("ml_w") is not None:
+        mf_, mp = (h, p["ml_prob"]) if p["ml_prob"] >= 0.5 else (a, 1 - p["ml_prob"])
+        tags += (f'<span class="pill info" title="Stats model (season box scores, rest, Elo); '
+                 f'{p["ml_w"] * 100:.0f}% of the win chance">Stats {esc(mf_["abbr"])} {mp * 100:.0f}%</span>')
     tip = g["tip"].strftime("%a %-I:%M %p ET") if g["tip"] is not None else ""
     dec = 1 if kind in ("hockey", "soccer") else 0
 
