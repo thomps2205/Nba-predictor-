@@ -2,113 +2,173 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NBA model board</title>
-<meta name="claude:search" content="A one-night NBA prediction board: each game shows model and Vegas win chances as split bars, spread and total in a small grid, and player prop projections for points, rebounds, assists and PRA against the posted lines. It also has an Elo ladder and the model's record against the betting market. It looks like a courtside scoresheet in maple tones with an orange accent.">
+<meta name="claude:search" content="A dark, instrument-panel style NBA dashboard for one night's games. Each game card shows model and Vegas win chances as split bars, spread and total in a compact grid, and an expandable table of player prop projections against the posted lines. It also has a prop leans table with market tabs, an Elo ladder and the model's record against the betting market.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=Fira+Code:wght@500&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: a betting-desk scoresheet, dense and exact, honest about limits
-   IDEA the official scorer's sheet at the scorer's table, on maple hardwood
-   PICTURE each game card: two split bars (model, Vegas) read like a scoreboard
-   COLOUR maple ground, black ink, basketball orange for the model, ink for Vegas
-   TYPE Barlow Condensed (scoreboard lettering) + Barlow
-   LAYOUT compact header strip, prop leans, game cards grid, ladder beside record; phone stacks */
-:root{color-scheme:light dark;--bg:light-dark(#f3e3c6,#17120c);--card:light-dark(#fbf3e4,#221a11);--ink:light-dark(#16120d,#f4ead8);--mute:light-dark(#6b5a43,#b7a68c);--rule:light-dark(#dcc49c,#3a2e20);--or:light-dark(#d9500b,#ff7a33);--orl:light-dark(#f7c9a8,#5a3016);--vg:light-dark(#2b241b,#e9dcc4);--vgl:light-dark(#d9c6a5,#3d3224);--bl:light-dark(#1f4fa8,#7fa6ff);--track:light-dark(#ead6b2,#2f2518)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Built from board/DESIGN.md (xiaopu-ai/web-design skill: Dashboard scene, Dark Tech seed, L1 tier).
+   IDEA a broadcast stat monitor: dark glass, cyan readouts for the model, white for Vegas
+   PICTURE the game cards' twin split bars
+   COLOUR tokens below only; no hex in components
+   TYPE Space Grotesk / Inter / Fira Code for figures */
+:root{
+  --bg:#0B0B0F;--surface:rgba(255,255,255,0.03);--surface-alt:#111118;--surface-hover:rgba(255,255,255,0.06);
+  --border:rgba(255,255,255,0.08);--border-hover:rgba(0,212,255,0.45);
+  --text:#F0F0F0;--text-secondary:#B4B4BC;--text-tertiary:#8B8B8B;
+  --accent:#00D4FF;--accent-hover:#5BE4FF;--accent-2:#8B5CF6;--vegas:#E6E6EA;--vegas-dim:#2A2A33;--accent-dim:#0E3A47;
+  --bg-rgb:11,11,15;--accent-rgb:0,212,255;--accent-2-rgb:139,92,246;--warn-rgb:255,181,71;
+  --success:#22D39B;--error:#FF5470;--warning:#FFB547;
+  --font-head:"Space Grotesk",system-ui,sans-serif;--font-body:"Inter",system-ui,sans-serif;--font-mono:"Fira Code",ui-monospace,monospace;
+  color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
-.band{padding:clamp(18px,3vw,36px) max(4vw,16px);max-width:1240px;margin:0 auto}
-h1,h2,.fn{font-family:"Barlow Condensed",Impact,sans-serif;font-weight:800;line-height:1.05;margin:0}
-h1{font-size:clamp(28px,4vw,40px);text-wrap:balance}
-h2{font-size:28px;margin-bottom:4px}
-p{margin:.35em 0;max-width:68ch}
-.note{font-size:13px;color:var(--mute)}
-.top{border-bottom:3px solid var(--ink);padding-bottom:14px}
-.lede{color:var(--mute);font-size:15px;margin-top:6px}
-.figs{display:flex;flex-wrap:wrap;margin-top:14px;border-top:1px solid var(--rule)}
-.figs>div{flex:1 1 0;padding:10px 14px 0 0;margin-right:14px;border-right:1px solid var(--rule);min-width:6.5em}
-.figs>div:last-child{border-right:0;margin-right:0}
-.fn{font-size:clamp(24px,3.2vw,32px);white-space:nowrap}
-.fl{font-size:13px;color:var(--mute);line-height:1.3}
-.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px;margin-top:12px}
-.g{background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:14px 16px;display:grid;gap:12px;align-content:start}
+html{scroll-padding-top:64px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:400 .875rem/1.5 var(--font-body);overflow-x:clip;animation:fade .4s ease-out}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+section{padding:28px 0 8px}
+h1,h2,h3{font-family:var(--font-head);font-weight:700;margin:0}
+h1{font-size:clamp(1.5rem,3vw,2rem);line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+h1 em{font-style:normal;background:linear-gradient(135deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+h2{font-size:1.25rem;line-height:1.2;letter-spacing:-.01em;margin-bottom:4px}
+p{margin:.3em 0;max-width:70ch;color:var(--text-secondary)}
+.note{font-size:.75rem;color:var(--text-tertiary)}
+.num{font-family:var(--font-mono);font-weight:500;font-variant-numeric:tabular-nums}
+a{color:var(--accent);text-underline-offset:3px}a:hover{color:var(--accent-hover)}
+/* nav */
+.nav{position:sticky;top:0;z-index:5;background:rgba(var(--bg-rgb),.85);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+.nav .wrap{display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none}
+.nav b{flex:none;font-family:var(--font-head);font-size:.9375rem;margin-right:auto;padding-right:12px;white-space:nowrap}
+.nav b i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:8px;box-shadow:0 0 10px rgba(var(--accent-rgb),.7)}
+.nav a{flex:none;color:var(--text-tertiary);text-decoration:none;min-height:44px;display:inline-flex;align-items:center;padding:0 12px;border-radius:8px;transition:color .15s,background .15s}
+.nav a:hover,.nav a[aria-current=true]{color:var(--text);background:var(--surface-hover)}
+.nav a:focus-visible,.btn:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* header */
+header{padding:24px 0 4px}
+header p{margin-top:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:18px}
+.kpi{padding:14px 16px}
+.kpi .num{font-size:clamp(1.5rem,3vw,2rem);line-height:1;letter-spacing:-.02em;display:block;white-space:nowrap}
+.kpi .lb{font-size:.75rem;color:var(--text-tertiary);margin-top:6px;display:block}
+.kpi.sig{box-shadow:0 0 0 1px rgba(var(--accent-rgb),.35),0 0 24px rgba(var(--accent-rgb),.12)}
+.kpi.sig .num{color:var(--accent)}
+/* cards */
+.card{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:12px;transition:border-color .2s}
+.card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .2s;background:radial-gradient(320px circle at var(--mx,50%) var(--my,50%),rgba(var(--accent-rgb),.08),transparent 60%)}
+.card:focus-within{border-color:var(--border-hover)}
+@media(hover:hover){.card:hover{border-color:var(--border-hover)}.card:hover::before{opacity:1}}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px;margin-top:14px}
+.g{padding:16px;display:grid;gap:14px;align-content:start;animation:rise .5s ease-out both;animation-delay:calc(var(--i)*30ms)}
 .hdr{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
-.mu{font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:23px;line-height:1.1}
-.mu small{color:var(--mute);font:600 14px Barlow,sans-serif}
-.t{font-size:14px;color:var(--mute);white-space:nowrap}
-.wp{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:6px 10px;align-items:center}
-.wl{font-size:13px;font-weight:600;color:var(--mute)}
-.sb{display:flex;height:30px;border-radius:5px;overflow:hidden;font:800 16px/30px "Barlow Condensed",sans-serif}
-.sb span{padding:0 8px;white-space:nowrap;overflow:hidden}
+.mu{font-family:var(--font-head);font-weight:700;font-size:1.125rem;line-height:1.2}
+.mu small{font:400 .75rem var(--font-body);color:var(--text-tertiary)}
+.mu span{color:var(--text-tertiary);font-weight:500;margin:0 2px}
+.tip{font-size:.75rem;color:var(--text-tertiary);white-space:nowrap}
+/* split bars */
+.wp{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:6px 10px;align-items:center}
+.wl{font-size:.75rem;font-weight:500;color:var(--text-tertiary)}
+.wl.m{color:var(--accent)}
+.sb{display:flex;height:28px;border-radius:6px;overflow:hidden;gap:2px;font:500 .8125rem/28px var(--font-mono);animation:wipe .6s ease-out both}
+.sb span{padding:0 8px;white-space:nowrap;overflow:hidden;border-radius:3px}
 .sb span:last-child{text-align:right}
-.sb.m .w{background:var(--or);color:#fff}.sb.m .l{background:var(--orl);color:var(--ink)}
-.sb.v .w{background:var(--vg);color:var(--bg)}.sb.v .l{background:var(--vgl);color:var(--ink)}
-.ends{grid-column:2;display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:-4px}
-.gr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);font-size:15px;border-top:1px solid var(--rule)}
-.gr>div{padding:7px 0;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums;white-space:nowrap}
-.gr>div:nth-child(3n+2),.gr>div:nth-child(3n){text-align:right}
-.gr .h{font-size:12px;font-weight:600;color:var(--mute);padding:5px 0}
-.gr .k{color:var(--mute)}
-.gr .sp{grid-column:2/4;text-align:right}
-.vd{font-weight:600;font-size:14px;padding:7px 10px;border-radius:6px;background:var(--track)}
-.vd.hot{background:var(--or);color:#fff}
-.sub{font-size:13px;color:var(--mute)}
-details{border-top:1px solid var(--rule)}
-summary{cursor:pointer;font-weight:600;font-size:15px;padding:10px 0 2px;min-height:44px;display:flex;align-items:center;gap:8px}
-summary::after{content:"+";margin-left:auto;font-size:20px;color:var(--or)}
-details[open] summary::after{content:"–"}
-summary:focus-visible,button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.sb.m .w{background:var(--accent);color:var(--bg)}.sb.m .l{background:var(--accent-dim);color:var(--text-secondary)}
+.sb.v .w{background:var(--vegas);color:var(--bg)}.sb.v .l{background:var(--vegas-dim);color:var(--text-secondary)}
+.ends{grid-column:2;display:flex;justify-content:space-between;font-size:.6875rem;color:var(--text-tertiary);margin-top:-3px}
+/* data grid */
+.gr{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);border-top:1px solid var(--border)}
+.gr>div{padding:8px 0;border-bottom:1px solid var(--border);white-space:nowrap}
+.gr>div:nth-child(3n+2),.gr>div:nth-child(3n){text-align:right;font:500 .8125rem var(--font-mono)}
+.gr>div:nth-child(3n+2){color:var(--accent)}
+.gr>div:nth-child(3n){color:var(--vegas)}
+.gr .h{font:500 .6875rem var(--font-body)!important;color:var(--text-tertiary)!important;padding:6px 0}
+.gr .k{color:var(--text-secondary)}
+.gr .sp{grid-column:2/4;text-align:right;font:500 .8125rem var(--font-mono);color:var(--accent)}
+/* verdict */
+.tag{display:flex;align-items:center;gap:8px;font:500 .8125rem var(--font-body);padding:8px 12px;border-radius:8px;border:1px solid var(--border);color:var(--text-secondary)}
+.tag svg{flex:none}
+.tag.warn{border-color:rgba(var(--warn-rgb),.5);color:var(--warning);background:rgba(var(--warn-rgb),.08)}
+.solo{font-size:.75rem;color:var(--text-tertiary)}
+.solo .num{color:var(--text-secondary)}
+/* props */
+details{border-top:1px solid var(--border)}
+summary{cursor:pointer;list-style:none;font-weight:500;color:var(--text);min-height:44px;display:flex;align-items:center;gap:8px;border-radius:6px}
+summary::-webkit-details-marker{display:none}
+summary svg{margin-left:auto;color:var(--accent);transition:transform .2s}
+details[open] summary svg{transform:rotate(180deg)}
+summary:hover{color:var(--accent)}
 .scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{padding:6px 5px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-th{font-weight:600;color:var(--mute);font-size:12px}
+table{border-collapse:collapse;width:100%;font-size:.8125rem}
+th,td{padding:7px 6px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}
+th{font-weight:500;font-size:.6875rem;color:var(--text-tertiary);background:var(--surface-alt)}
 th:first-child,td:first-child{text-align:left;white-space:normal}
-td b{font-weight:600}
-td i{font-style:normal;font-size:12px;color:var(--mute);display:block}
-.o{color:var(--or);font-weight:600}.u{color:var(--bl);font-weight:600}
+tbody tr{transition:background .15s}
+tbody tr:hover{background:var(--surface-hover)}
+td .num{display:block;color:var(--text)}
+td small{display:block;font:500 .6875rem var(--font-mono);color:var(--text-tertiary)}
+.o{color:var(--accent)}.u{color:var(--accent-2)}
 .est{font-style:italic}
-.tm{display:block;font-size:12px;color:var(--mute)}
-.out{opacity:.45}
-.mk{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-.mk button{font:600 15px Barlow,sans-serif;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--rule);background:var(--card);color:var(--ink);cursor:pointer}
-.mk button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.big{font:800 18px "Barlow Condensed",sans-serif}
-.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);border-top:3px solid var(--ink)}
-.lad{display:grid;grid-template-columns:3.2em minmax(0,1fr) 3.4em;gap:3px 10px;align-items:center;font-size:14px;margin-top:10px}
-.lad .a{font:800 16px "Barlow Condensed",sans-serif}
-.lad .w{height:12px;border-radius:2px;background:var(--bl)}
-.lad .w.on{background:var(--or)}
-.lad .n{text-align:right;font-variant-numeric:tabular-nums}
-.rec table{margin:8px 0 12px;font-size:15px}
-tr.hi td{font-weight:600}
-@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:420px){.figs>div{padding-right:8px;margin-right:8px}.g{padding:12px}table{font-size:13px}th,td{padding:6px 3px}}
+.who{display:block;font-size:.6875rem;color:var(--text-tertiary)}
+tr.out{opacity:.4}
+/* lean table */
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 12px}
+.btn{font:500 .875rem var(--font-body);min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text-secondary);cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+.btn:hover{border-color:var(--border-hover);color:var(--text)}
+.btn:active{background:var(--surface-hover)}
+.btn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.leans{padding:4px 0;overflow:hidden}
+.leans td,.leans th{padding:10px 12px}
+.leans .big{font:500 1rem var(--font-mono);color:var(--accent)}
+.meter{display:inline-block;vertical-align:middle;width:56px;height:6px;border-radius:3px;background:var(--vegas-dim);margin-left:8px;overflow:hidden}
+.meter i{display:block;height:100%;background:currentColor}
+/* elo + record */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:14px}
+.panel{padding:16px}
+.lad{display:grid;grid-template-columns:3em minmax(0,1fr) 3.2em;gap:4px 10px;align-items:center;margin-top:10px}
+.lad .a{font:700 .8125rem var(--font-head)}
+.lad .w{height:8px;border-radius:4px;background:var(--vegas-dim)}
+.lad .w.on{background:var(--accent)}
+.lad .n{text-align:right;font:500 .75rem var(--font-mono);color:var(--text-secondary)}
+.rec table{margin:10px 0 14px}
+tr.hi td{color:var(--text);font-weight:600}
+.rec td+td{font-family:var(--font-mono)}
+footer{border-top:1px solid var(--border);margin-top:28px;padding:18px 0 28px}
+@keyframes fade{from{opacity:0}}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}}
+@keyframes wipe{from{clip-path:inset(0 50% 0 50%)}to{clip-path:inset(0 0 0 0)}}
+@media(max-width:899px){.split{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:599px){body{font-size:.9375rem}.g{padding:12px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.leans td,.leans th{padding:8px 6px}.meter{display:none}.nav b{display:none}.nav .wrap{justify-content:space-between}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style></head><body>
-<header class="band top">
+<nav class="nav" aria-label="Sections"><div class="wrap">
+  <b><i></i>NBA model board <span class="note" id="dt"></span></b>
+  <a href="#games">Games</a><a href="#props">Prop leans</a><a href="#elo">Elo</a><a href="#record">Record</a>
+</div></nav>
+<main class="wrap">
+<header>
   <h1 id="hd">Tonight's NBA slate</h1>
-  <p class="lede">Sharp Board model (Elo blended with a season-stats model) against Vegas, plus player props. Snapshot from before tip-off on <span id="dt"></span>.</p>
-  <div class="figs" id="figs"></div>
+  <p>Sharp Board model (Elo blended with a season-stats model) against Vegas, plus player props. Snapshot from before tip-off.</p>
+  <div class="kpis" id="kpis"></div>
 </header>
 
-<section class="band">
-  <h2>Biggest prop leans</h2>
-  <p class="note">Players with a posted sportsbook line, ranked by how far the model's projection sits from the line. The prop model hasn't been tested against book lines yet, so read these as leans, not edges. A big gap often means the book knows something the box scores don't, such as a minutes limit or a player just back from injury.</p>
-  <div class="mk" id="mkt" role="group" aria-label="Market"></div>
-  <div class="scroll"><table class="lean"><thead><tr><th>Player</th><th>Line</th><th>Model</th><th>Lean</th><th>Last 10</th></tr></thead><tbody id="leans"></tbody></table></div>
-</section>
-
-<section class="band" style="padding-top:0">
+<section id="games">
   <h2>Games</h2>
-  <div class="games" id="games"></div>
-  <p class="note">Tip times are Eastern. An orange verdict marks a game where the model and Vegas pick different winners or differ by 6+ points of win chance. In prop tables, <span class="o">O</span>/<span class="u">U</span> is the model's side, and italic lines are estimates where no book line is posted.</p>
+  <p class="note">Cyan is the model, white is Vegas (bookmaker margin removed). Tip times are Eastern.</p>
+  <div class="games" id="glist"></div>
 </section>
 
-<div class="band two">
-  <section>
+<section id="props">
+  <h2>Biggest prop leans</h2>
+  <p>Players with a posted sportsbook line, ranked by how far the model's projection sits from it. The prop model hasn't been tested against book lines, so these are leans, not edges. A big gap often means the book knows something the box scores don't, such as a minutes limit or a player just back from injury.</p>
+  <div class="tabs" id="tabs" role="group" aria-label="Market"></div>
+  <div class="card leans"><div class="scroll"><table><thead><tr><th>Player</th><th>Line</th><th>Model</th><th>Lean</th><th>Last 10</th></tr></thead><tbody id="leans"></tbody></table></div></div>
+</section>
+
+<div class="split">
+  <section id="elo" class="card panel">
     <h2>Elo ladder</h2>
     <p class="note" id="ladn"></p>
     <div class="lad" id="lad"></div>
   </section>
-  <section class="rec">
+  <section id="record" class="card panel rec">
     <h2>Does it beat Vegas? No.</h2>
     <p>Last season (970 games, 2025-26) the closing line was sharper. Mixing in any of the model made Vegas worse, and against the spread it went 477-501.</p>
     <div class="scroll"><table>
@@ -123,68 +183,84 @@ tr.hi td{font-weight:600}
     <p class="note">Lower log loss is better. The mix beat the Elo blend in 2,000 of 2,000 bootstrap resamples, and beat kyleskom's XGBoost (0.636) and every NBA_AI model on shared games.</p>
   </section>
 </div>
-<footer class="band"><p class="note">Estimates for fun and study, not betting advice. Lines, injuries and ratings are a snapshot and won't update here; the live app refreshes them.</p></footer>
+</main>
+<footer><div class="wrap"><p class="note">Estimates for fun and study, not betting advice. Lines, injuries and ratings are a snapshot and won't update here; the live app refreshes them. Design spec: board/DESIGN.md.</p></div></footer>
 <script>
 {
 const D=__DATA__;
-document.getElementById("dt").textContent=D.date||"";
+const $=id=>document.getElementById(id);
 const pct=x=>Math.round(x*100)+'%';
 const imp=ml=>ml==null?null:(ml<0?-ml/(-ml+100):100/(ml+100));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const ICON={check:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+ alert:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
+ chev:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'};
 const MK=[['PTS','Points'],['REB','Rebounds'],['AST','Assists'],['PRA','Pts+Reb+Ast']];
+$('dt').textContent=D.date?'· '+D.date:'';
 const G=D.games.map(g=>{const h=imp(g.line.ml_home),a=imp(g.line.ml_away);const vh=h&&a?h/(h+a):null;
   return {...g,vh,msp:+(g.pts_away-g.pts_home).toFixed(1),gap:vh==null?0:g.p_home-vh,props:D.props[g.id]||[]}});
 const agree=G.filter(g=>g.vh!=null&&(g.p_home>=.5)===(g.vh>=.5)).length;
 const big=[...G].sort((x,y)=>Math.abs(y.gap)-Math.abs(x.gap))[0];
 const nProps=G.reduce((s,g)=>s+g.props.length,0);
-document.getElementById('hd').textContent=`Model agrees with Vegas on ${agree} of ${G.length} games tonight`;
-document.getElementById('figs').innerHTML=[
- [G.length,'games'],
- [`${Math.round(Math.abs(big.gap)*100)} pts`,`biggest gap from Vegas (${esc(big.away)} @ ${esc(big.home)})`],
- [nProps,'players with props'],
- [D.elo.through.slice(5).replace('-','/'),'Elo updated through']
-].map(([n,l])=>`<div><div class="fn">${esc(n)}</div><div class="fl">${l}</div></div>`).join('');
+$('hd').innerHTML=`Model agrees with Vegas on <em>${agree} of ${G.length}</em> games tonight`;
+$('kpis').innerHTML=[
+ [G.length,'','games tonight',''],
+ [Math.round(Math.abs(big.gap)*100),' pts',`biggest gap from Vegas, ${esc(big.away)} @ ${esc(big.home)}`,'sig'],
+ [G.length-agree,'',`game${G.length-agree===1?'':'s'} where model and Vegas pick different winners`,''],
+ [nProps,'','players with prop projections','']
+].map(([n,u,l,c])=>`<div class="card kpi ${c}"><span class="num" data-n="${n}" data-u="${esc(u)}">${n}${esc(u)}</span><span class="lb">${l}</span></div>`).join('');
 
 const lean=x=>x.po>=.5?['O','o',x.po]:['U','u',1-x.po];
-const fav=(g,s)=>s===0?'Even':(s<0?`${esc(g.home)} by ${Math.abs(s).toFixed(1)}`:`${esc(g.away)} by ${s.toFixed(1)}`);
-const split=(cls,ph,g)=>{const hw=ph>=.5;return `<div class="sb ${cls}"><span class="${hw?'l':'w'}" style="width:${(1-ph)*100}%">${(1-ph)>=.12?esc(g.away)+' '+pct(1-ph):''}</span><span class="${hw?'w':'l'}" style="width:${ph*100}%">${ph>=.12?esc(g.home)+' '+pct(ph):''}</span></div>`};
-const cell=x=>{if(!x)return '<td>–</td>';const [s,c]=lean(x);return `<td><b>${x.p.toFixed(1)}</b><i><span class="${x.b?'':'est'}">${x.l}</span> <span class="${c}">${s}</span></i></td>`};
-const ptable=rows=>`<div class="scroll"><table><thead><tr><th>Player</th>${MK.map(m=>`<th>${m[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="${/out/i.test(r.st)?'out':''}"><td>${esc(r.n)}<span class="tm">${esc(r.t)} · ${esc(r.st==='Active'?r.i:r.st)}</span></td>${MK.map(m=>cell(r.m[m[0]])).join('')}</tr>`).join('')}</tbody></table></div>`;
+const fav=(g,s)=>s===0?'Even':(s<0?`${esc(g.home)} ${Math.abs(s).toFixed(1)}`:`${esc(g.away)} ${s.toFixed(1)}`);
+const split=(cls,ph,g)=>{const hw=ph>=.5;return `<div class="sb ${cls}"><span class="${hw?'l':'w'}" style="width:${(1-ph)*100}%">${(1-ph)>=.14?esc(g.away)+' '+pct(1-ph):''}</span><span class="${hw?'w':'l'}" style="width:${ph*100}%">${ph>=.14?esc(g.home)+' '+pct(ph):''}</span></div>`};
+const cell=x=>{if(!x)return '<td>–</td>';const [s,c]=lean(x);return `<td><span class="num">${x.p.toFixed(1)}</span><small><span class="${x.b?'':'est'}">${x.l}</span> <span class="${c}">${s}</span></small></td>`};
+const ptable=rows=>`<div class="scroll"><table><thead><tr><th>Player</th>${MK.map(m=>`<th>${m[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="${/out/i.test(r.st)?'out':''}"><td>${esc(r.n)}<span class="who">${esc(r.t)} · ${esc(r.st==='Active'?r.i:r.st)}</span></td>${MK.map(m=>cell(r.m[m[0]])).join('')}</tr>`).join('')}</tbody></table></div><p class="note">Projection on top; line below with the model's side (<span class="o">O</span> over, <span class="u">U</span> under). Italic lines are estimates where no book line is posted.</p>`;
 
-document.getElementById('games').innerHTML=G.map(g=>{
+$('glist').innerHTML=G.map((g,i)=>{
  const fh=g.p_home>=.5,pick=fh?g.home:g.away,fp=fh?g.p_home:1-g.p_home;
  const vpick=g.vh==null?null:(g.vh>=.5?g.home:g.away),vp=g.vh==null?null:(fh?g.vh:1-g.vh),gp=Math.round(Math.abs(g.gap)*100);
  let verdict='Model and Vegas agree',hot=false;
  if(vpick&&vpick!==pick){verdict=`Split: model picks ${esc(pick)}, Vegas picks ${esc(vpick)}`;hot=true}
- else if(gp>=6){verdict=vp<fp?`Model likes ${esc(pick)} more than Vegas (+${gp})`:`Model less sure of ${esc(pick)} than Vegas (−${gp})`;hot=true}
- return `<article class="g">
-  <div class="hdr"><span class="mu">${esc(g.away)} <small>${esc(g.arec)}</small> @ ${esc(g.home)} <small>${esc(g.hrec)}</small></span><span class="t">${esc(g.time)} PM ET</span></div>
-  <div class="wp"><span class="wl">Model</span>${split('m',g.p_home,g)}${g.vh!=null?`<span class="wl">Vegas</span>${split('v',g.vh,g)}`:''}<div class="ends"><span>Away</span><span>Home</span></div></div>
+ else if(gp>=6){verdict=vp<fp?`Model likes ${esc(pick)} more than Vegas (+${gp} pts)`:`Model less sure of ${esc(pick)} than Vegas (−${gp} pts)`;hot=true}
+ return `<article class="card g" style="--i:${i}">
+  <div class="hdr"><span class="mu">${esc(g.away)} <small>${esc(g.arec)}</small> <span>@</span> ${esc(g.home)} <small>${esc(g.hrec)}</small></span><span class="tip">${esc(g.time)} PM ET</span></div>
+  <div class="wp"><span class="wl m">Model</span>${split('m',g.p_home,g)}${g.vh!=null?`<span class="wl">Vegas</span>${split('v',g.vh,g)}`:''}<div class="ends"><span>Away</span><span>Home</span></div></div>
   <div class="gr"><div class="h"></div><div class="h">Model</div><div class="h">Vegas</div>
    <div class="k">Winner by</div><div>${fav(g,g.msp)}</div><div>${fav(g,g.line.spread_home)}</div>
    <div class="k">Total points</div><div>${g.total.toFixed(1)}</div><div>${g.line.total}</div>
    <div class="k">Model score</div><div class="sp">${esc(g.away)} ${g.pts_away.toFixed(0)} – ${esc(g.home)} ${g.pts_home.toFixed(0)}</div></div>
-  <div class="vd${hot?' hot':''}">${verdict}</div>
-  <div class="sub">Elo alone ${esc(g.elo_prob>=.5?g.home:g.away)} ${pct(Math.max(g.elo_prob,1-g.elo_prob))} · Stats alone ${esc(g.ml_prob>=.5?g.home:g.away)} ${pct(Math.max(g.ml_prob,1-g.ml_prob))}</div>
-  ${g.props.length?`<details><summary>Player props (${g.props.length})</summary>${ptable(g.props)}</details>`:''}
+  <div class="tag${hot?' warn':''}">${hot?ICON.alert:ICON.check}${verdict}</div>
+  <div class="solo">Elo alone <span class="num">${esc(g.elo_prob>=.5?g.home:g.away)} ${pct(Math.max(g.elo_prob,1-g.elo_prob))}</span> · Stats alone <span class="num">${esc(g.ml_prob>=.5?g.home:g.away)} ${pct(Math.max(g.ml_prob,1-g.ml_prob))}</span></div>
+  ${g.props.length?`<details><summary>Player props (${g.props.length})${ICON.chev}</summary>${ptable(g.props)}</details>`:''}
  </article>`}).join('');
 
 const all=G.flatMap(g=>g.props.filter(r=>!/out/i.test(r.st)).map(r=>({...r,gm:`${g.away} @ ${g.home}`})));
 let cur='PTS';
 const drawLeans=()=>{
- const rows=all.filter(r=>r.m[cur]&&r.m[cur].b).map(r=>({r,x:r.m[cur],e:Math.abs(r.m[cur].p-r.m[cur].l)/Math.max(r.m[cur].l,1)}))
-  .sort((a,b)=>b.e-a.e).slice(0,12);
- document.getElementById('leans').innerHTML=rows.length?rows.map(({r,x})=>{const [s,c,p]=lean(x);return `<tr><td>${esc(r.n)}<span class="tm">${esc(r.t)} · ${esc(r.gm)}</span></td><td>${x.l}</td><td class="big">${x.p.toFixed(1)}</td><td><span class="${c}">${s==='O'?'Over':'Under'}</span> ${pct(p)}</td><td>${x.h}/${x.n} over</td></tr>`}).join(''):'<tr><td colspan="5">No posted lines for this market.</td></tr>';
- document.querySelectorAll('#mkt button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===cur));
+ const rows=all.filter(r=>r.m[cur]&&r.m[cur].b).map(r=>({r,x:r.m[cur],e:Math.abs(r.m[cur].p-r.m[cur].l)/Math.max(r.m[cur].l,1)})).sort((a,b)=>b.e-a.e).slice(0,12);
+ $('leans').innerHTML=rows.length?rows.map(({r,x})=>{const [s,c,p]=lean(x);return `<tr><td>${esc(r.n)}<span class="who">${esc(r.t)} · ${esc(r.gm)}</span></td><td class="num">${x.l}</td><td class="big">${x.p.toFixed(1)}</td><td><span class="${c}">${s==='O'?'Over':'Under'} <span class="num">${pct(p)}</span><span class="meter"><i style="width:${p*100}%"></i></span></span></td><td class="num">${x.h}/${x.n}</td></tr>`}).join(''):'<tr><td colspan="5">No posted lines for this market.</td></tr>';
+ document.querySelectorAll('#tabs .btn').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===cur));
 };
-document.getElementById('mkt').innerHTML=MK.map(m=>`<button type="button" data-m="${m[0]}" id="mk-${m[0]}">${m[1]}</button>`).join('');
-document.getElementById('mkt').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=b.dataset.m;drawLeans()}});
+$('tabs').innerHTML=MK.map(m=>`<button type="button" class="btn" data-m="${m[0]}" id="mk-${m[0]}">${m[1]}</button>`).join('');
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=b.dataset.m;drawLeans()}});
 drawLeans();
 
 const T=D.table,mx=Math.max(...T.map(t=>t.elo)),mn=Math.min(...T.map(t=>t.elo))-40;
 const on=new Set(G.flatMap(g=>[g.home,g.away]));
-document.getElementById('ladn').textContent=`All 30 teams after games through ${D.elo.through}. 1500 is average; 100 Elo points is about 3.5 points on the scoreboard. Orange teams play tonight.`;
-document.getElementById('lad').innerHTML=T.map(t=>`<span class="a">${esc(t.abbr)}</span><div class="w${on.has(t.abbr)?' on':''}" style="width:${((t.elo-mn)/(mx-mn)*100).toFixed(1)}%" title="${esc(t.name)}"></div><span class="n">${t.elo}</span>`).join('');
+$('ladn').textContent=`All 30 teams after games through ${D.elo.through}. 1500 is average; 100 Elo points is about 3.5 points on the scoreboard. Cyan teams play tonight.`;
+$('lad').innerHTML=T.map(t=>`<span class="a">${esc(t.abbr)}</span><div class="w${on.has(t.abbr)?' on':''}" style="width:${((t.elo-mn)/(mx-mn)*100).toFixed(1)}%" title="${esc(t.name)}"></div><span class="n">${t.elo}</span>`).join('');
+
+/* count-up KPIs (dashboard number-roll rule) */
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(!still){document.querySelectorAll('[data-n]').forEach(el=>{const n=+el.dataset.n,u=el.dataset.u,t0=performance.now();
+ const step=t=>{const k=Math.min(1,(t-t0)/800),v=Math.round(n*(1-(1-k)**3));el.textContent=v+u;if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)})}
+/* spotlight hover, rAF throttled, pointer devices only */
+if(matchMedia('(hover: hover)').matches&&!still){let raf=0,ev=null;
+ document.addEventListener('pointermove',e=>{ev=e;if(raf)return;raf=requestAnimationFrame(()=>{raf=0;const c=ev.target.closest&&ev.target.closest('.card');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(ev.clientX-r.left)+'px');c.style.setProperty('--my',(ev.clientY-r.top)+'px')})},{passive:true})}
+/* nav current section */
+const links=[...document.querySelectorAll('.nav a')];
+const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting)links.forEach(a=>a.setAttribute('aria-current',a.hash==='#'+e.target.id))})},{rootMargin:'-40% 0px -55% 0px'});
+['games','props','elo','record'].forEach(id=>io.observe($(id)));
 }
 </script>
 </body></html>
