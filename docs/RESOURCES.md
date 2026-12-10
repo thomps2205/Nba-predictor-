@@ -30,6 +30,15 @@ A repo with no licence is all-rights-reserved by default, so study the ideas but
 * **Elo preprocessor**: `engine/elo.py` (K=20, 100-point home edge, margin multiplier, 75% season carry-over).
   `python scripts/build_elo.py` writes `elo_games` (pre-tip-off ratings + home win prob per game) and
   `elo_current` to `data/nba.sqlite`. Backtest 2010-11 to 2023-24: 65.6% straight-up accuracy, log loss 0.620.
+* **Elo in the live app (NBA)**: `engine/elo_live.py` starts from `engine/data/elo_seed.json` (end of 2023-24)
+  and walks every ESPN result since then: past seasons are cached for 30 days, and the current season shares the
+  app's 3-hour team-schedule cache. The first load is about 90 requests (~16 s); after that it's instant.
+  `teams.elo_blend` sets the spread to `w × Elo margin + (1 − w) × model margin`, with
+  `w = max(0.6, 10 / (games + 10))`. Tonight's back-to-back and injury adjustments are applied on top of both.
+  The total is unchanged. Each NBA card shows an "Elo" pill with Elo's own pick. Backtest
+  (`python scripts/backtest_elo_blend.py`), 2011-12 to 2023-24: scoring model log loss 0.629, Elo 0.618, blend 0.616.
+  To refresh the seed with newer seasons, run `python scripts/make_elo_seed.py --live 2024-25 2025-26` (this needs
+  stats.nba.com). The app works either way, because it walks up to 3 seasons forward from the seed.
 * **Rate limiting and caching**: this was already in `engine/common.py`. It spaces requests per host
   (0.6 s for stats.nba.com), retries with backoff, keeps a JSON disk cache in `.cache/` with a TTL for each
   source, falls back to stale cache, and skips a failing source for a cooldown. `build_elo.py --live` adds

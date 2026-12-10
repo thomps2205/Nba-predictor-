@@ -28,6 +28,8 @@ import engine.lines
 import engine.news
 import engine.parlays
 import engine.props
+import engine.elo
+import engine.elo_live
 import engine.teams
 import engine.ufc
 import engine.ufc_props
@@ -40,7 +42,7 @@ import engine.report
 import engine.grade
 import engine.ui
 
-_ENGINE = [engine.common, engine.decide, engine.espn, engine.teams, engine.props, engine.streaks, engine.lines, engine.news, engine.ufc,
+_ENGINE = [engine.common, engine.decide, engine.espn, engine.elo, engine.elo_live, engine.teams, engine.props, engine.streaks, engine.lines, engine.news, engine.ufc,
            engine.ufc_props, engine.parlays, engine.challenge, engine.feedback, engine.learner, engine.ui, engine.report, engine.grade]  # dependency order
 
 
@@ -65,7 +67,7 @@ def _refresh_engine() -> None:
 
 _refresh_engine()
 
-from engine import decide, grade, report, espn, lines as linesmod, news as newsmod, parlays, props as propmod, teams, streaks as streakmod, challenge as chmod, feedback as fbmod, learner as lrn, ufc, ufc_props  # noqa: E402
+from engine import decide, elo_live, grade, report, espn, lines as linesmod, news as newsmod, parlays, props as propmod, teams, streaks as streakmod, challenge as chmod, feedback as fbmod, learner as lrn, ufc, ufc_props  # noqa: E402
 from engine.common import ET, NOTES, cache_fresh, clear_disk_cache, fmt_spread, ml_to_prob, norm_name  # noqa: E402
 from engine.espn import LEAGUES, League  # noqa: E402
 from engine.ui import (CSS, H, avatar_html, edge_badge, empty_card, esc, ladder_html,  # noqa: E402
@@ -230,13 +232,19 @@ def compute_slate(lg_key: str, game_ids: tuple, q: float, inj_sig: tuple, tick: 
                 projections[g["id"]] = p
         except Exception as e:
             NOTES[f"model {g['id']}"] = f"Projection failed for {g['away']['abbr']} @ {g['home']['abbr']}: {e}"
+    elo_info = elo_live.current_ratings(lg_, slate_day) if lg_key in teams.ELO_BLEND else {}
+    if elo_info:  # NBA: blend the scoring model with pre-game Elo
+        for g in _games:
+            if g["id"] in projections:
+                gp = min((profiles.get(g["home"]["id"]) or {}).get("gp", 0), (profiles.get(g["away"]["id"]) or {}).get("gp", 0))
+                projections[g["id"]] = teams.elo_blend(lg_, g, projections[g["id"]], elo_info["ratings"], gp)
     if lg_key in teams.BLEND:  # college: blend with the betting line (model weight grows with games played)
         for g in _games:
             if g["id"] in projections:
                 gp = min((profiles.get(g["home"]["id"]) or {}).get("gp", 0), (profiles.get(g["away"]["id"]) or {}).get("gp", 0))
                 projections[g["id"]] = teams.market_blend(lg_, g, projections[g["id"]], gp)
     return {"profiles": profiles, "base": base, "b2b": b2b, "projections": projections,
-            "nba_adv": bool(nba_adv)}
+            "nba_adv": bool(nba_adv), "elo": {k: v for k, v in elo_info.items() if k != "ratings"}}
 
 
 @st.cache_data(ttl=300, show_spinner=False, max_entries=8)
@@ -284,6 +292,10 @@ def matchup_card(g: dict, p: dict | None, b2b: set[str], kind: str, badge: str =
         tags += '<span class="pill info">Neutral</span>'
     if p and p.get("blend_w") is not None:
         tags += f'<span class="pill info">{p["blend_w"] * 100:.0f}% model · {100 - p["blend_w"] * 100:.0f}% mkt</span>'
+    if p and p.get("elo_w") is not None:
+        fav, fp = (h, p["elo_prob"]) if p["elo_prob"] >= 0.5 else (a, 1 - p["elo_prob"])
+        tags += (f'<span class="pill info" title="Elo {h["abbr"]} {p["elo_home"]:.0f} · {a["abbr"]} '
+                 f'{p["elo_away"]:.0f}; {p["elo_w"] * 100:.0f}% of the spread">Elo {esc(fav["abbr"])} {fp * 100:.0f}%</span>')
     tip = g["tip"].strftime("%a %-I:%M %p ET") if g["tip"] is not None else ""
     dec = 1 if kind in ("hockey", "soccer") else 0
 
@@ -898,6 +910,9 @@ def load_team_data(sk: str, games: list[dict]) -> tuple[dict, list[dict]]:
                 seen.add(tid)
                 reqs += teams.needed_requests(lg_, tid)
     fails = prefetch(reqs, f"Loading {lg_.label} team form")
+    if sk in teams.ELO_BLEND:
+        slate_day = min((g["date"] for g in games if g["date"]), default=today_et)
+        prefetch(elo_live.needed_requests(lg_, slate_day), "Loading Elo history")
     if fails and lg_.kind != "soccer":
         NOTES[f"teams {sk}"] = (f"{fails} {sk} team request(s) failed; affected teams use a simpler points-only "
                                 "model or show no projection.")
@@ -2701,6 +2716,13 @@ regressed toward league average early in the season). With possessions from ESPN
 when reachable), points = possessions × offensive rating × opponent defensive rating / league rating. Home court,
 neutral sites, back-to-backs (NBA) and injured scorers adjust the line. Props: recency-weighted last-10 per-minute
 production × projected minutes (absent teammates' minutes redistributed), pace- and opponent-adjusted.
+
+**NBA Elo** — Every team carries an Elo rating (K=20, home court worth 100 Elo, margin-of-victory multiplier,
+25% regression to the mean each summer), walked forward through every ESPN result before tonight from an
+offline 2010–2024 history. The spread blends Elo's margin (Elo gap ÷ 28) with the scoring model: Elo gets
+max(60%, 10 ÷ (games + 10)), more early in the season. Back-to-backs and injuries adjust both. In a 2011–2024
+backtest the blend beat the scoring model alone (log loss 0.616 vs 0.629). The "Elo" pill on each game shows
+Elo's own pick.
 
 **NFL** — Points for/against model with home field. Props: weighted last-8 yards / receptions × opponent points
 allowed and the team's implied total.

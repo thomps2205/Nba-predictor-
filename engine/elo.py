@@ -46,9 +46,18 @@ def season_reset(elo: float, carry: float = SEASON_CARRY) -> float:
     return carry * elo + (1.0 - carry) * MEAN
 
 
+def canonical_teams(team_games: pd.DataFrame) -> pd.DataFrame:
+    """Relocated/renamed franchises (NJN->BKN, NOH->NOP) keep one rating: map every row to the abbreviation
+    of the franchise's (TEAM_ID's) most recent row. No-op without a TEAM_ID column."""
+    if "TEAM_ID" not in team_games:
+        return team_games
+    latest = team_games.sort_values("GAME_DATE").groupby("TEAM_ID")["TEAM_ABBREVIATION"].last()
+    return team_games.assign(TEAM_ABBREVIATION=team_games["TEAM_ID"].map(latest))
+
+
 def pair_games(team_games: pd.DataFrame) -> pd.DataFrame:
     """Collapse team-game rows into one row per game: home/away team and points, sorted by date."""
-    df = team_games[["GAME_ID", "GAME_DATE", "SEASON_YEAR", "TEAM_ABBREVIATION", "MATCHUP", "PTS"]].copy()
+    df = canonical_teams(team_games)[["GAME_ID", "GAME_DATE", "SEASON_YEAR", "TEAM_ABBREVIATION", "MATCHUP", "PTS"]].copy()
     df["is_home"] = df["MATCHUP"].str.contains(" vs. ", regex=False)
     home = df[df.is_home].rename(columns={"TEAM_ABBREVIATION": "home", "PTS": "home_pts"})
     away = df[~df.is_home].rename(columns={"TEAM_ABBREVIATION": "away", "PTS": "away_pts"})
@@ -58,11 +67,13 @@ def pair_games(team_games: pd.DataFrame) -> pd.DataFrame:
     return games.sort_values(["GAME_DATE", "GAME_ID"]).reset_index(drop=True)
 
 
-def run_elo(games: pd.DataFrame, ratings: dict[str, float] | None = None) -> tuple[pd.DataFrame, dict[str, float]]:
+def run_elo(games: pd.DataFrame, ratings: dict[str, float] | None = None,
+            start_season: str | None = None) -> tuple[pd.DataFrame, dict[str, float]]:
     """Walk games in date order. Returns (games + elo_home_pre, elo_away_pre, p_home, elo_home_post,
-    elo_away_post) and the final ratings, which can seed tonight's slate."""
+    elo_away_post) and the final ratings, which can seed tonight's slate. Ratings are regressed when a team's
+    season changes; pass start_season when the given ratings are already regressed for that season."""
     ratings = dict(ratings or {})
-    season_of: dict[str, str] = {}
+    season_of: dict[str, str] = {t: start_season for t in ratings} if start_season else {}
     rows = []
     for g in games.itertuples(index=False):
         for team in (g.home, g.away):
@@ -78,6 +89,14 @@ def run_elo(games: pd.DataFrame, ratings: dict[str, float] | None = None) -> tup
     out[["elo_home_pre", "elo_away_pre", "p_home", "elo_home_post", "elo_away_post"]] = pd.DataFrame(
         rows, index=out.index, columns=range(5)) if rows else pd.DataFrame(columns=range(5))
     return out, ratings
+
+
+POINTS_PER_ELO = 28.0   # 28 Elo points ~ 1 point of spread (FiveThirtyEight)
+
+
+def elo_margin(home_elo: float, away_elo: float, neutral: bool = False) -> float:
+    """Expected home margin in points."""
+    return (home_elo + (0.0 if neutral else HOME_ADV) - away_elo) / POINTS_PER_ELO
 
 
 def log_loss(df: pd.DataFrame) -> float:

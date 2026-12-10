@@ -394,6 +394,7 @@ def project_game(lg: League, game: dict, ph: dict | None, pa_: dict | None, base
     if not game["neutral"]:
         pts_h += cfg["hca"] / 2
         pts_a -= cfg["hca"] / 2
+    margin_base = pts_h - pts_a   # before back-to-back and injury adjustments (the Elo blend reuses them)
     if cfg.get("b2b"):
         if hid in b2b:
             pts_h -= B2B_OWN[key]; pts_a += B2B_OPP[key]
@@ -403,7 +404,7 @@ def project_game(lg: League, game: dict, ph: dict | None, pa_: dict | None, base
     pts_a -= min(INJ_PTS_FACTOR * lost_pts.get(aid, 0.0), 0.08 * pts_a)
     margin = pts_h - pts_a
     out.update(pts_home=pts_h, pts_away=pts_a, total=pts_h + pts_a, spread_home=-margin,
-               home_win_prob=norm_cdf(margin / cfg["sigma"]))
+               home_win_prob=norm_cdf(margin / cfg["sigma"]), adj_margin=margin - margin_base)
     return out
 
 
@@ -439,4 +440,41 @@ def market_blend(lg: League, game: dict, proj: dict, gp: int) -> dict:
     out["total"] = out["pts_home"] + out["pts_away"]
     out["home_win_prob"] = norm_cdf(margin / cfg(lg.key)["sigma"])
     out["blend_w"] = w
+    return out
+
+
+# --------------------------------------------------------------------------
+# Elo blend (NBA): pre-game Elo margin blended with the scoring model
+# --------------------------------------------------------------------------
+# Backtest 2011-12 .. 2023-24 (scripts/backtest_elo_blend.py): scoring model log loss 0.629, Elo 0.618,
+# blend 0.616. Elo carries more weight early in the season when scoring averages are noisy.
+ELO_BLEND = {"NBA": {"k": 10.0, "floor": 0.6}}
+
+
+def elo_weight(key: str, gp: int) -> float | None:
+    rule = ELO_BLEND.get(key)
+    return None if not rule else max(rule["floor"], rule["k"] / (gp + rule["k"]))
+
+
+def elo_blend(lg: League, game: dict, proj: dict, elo_ratings: dict, gp: int) -> dict:
+    """Blend the model's margin with the Elo margin. Tonight's back-to-back and injury adjustments are applied
+    on top of both (Elo can't know about them); the projected total is unchanged."""
+    from . import elo as elomod
+
+    w = elo_weight(lg.key, gp)
+    rh, ra = elo_ratings.get(str(game["home"]["id"])), elo_ratings.get(str(game["away"]["id"]))
+    if w is None or not proj or rh is None or ra is None:
+        return proj
+    adj = proj.get("adj_margin", 0.0)
+    m_elo = elomod.elo_margin(rh, ra, bool(game.get("neutral")))
+    m_model = proj["pts_home"] - proj["pts_away"]
+    margin = w * (m_elo + adj) + (1 - w) * m_model
+    out = dict(proj)
+    out.setdefault("model_raw", {"pts_home": proj["pts_home"], "pts_away": proj["pts_away"],
+                                 "spread_home": proj["spread_home"], "total": proj["total"]})
+    out["pts_home"] = (proj["total"] + margin) / 2
+    out["pts_away"] = (proj["total"] - margin) / 2
+    out["spread_home"] = -margin
+    out["home_win_prob"] = norm_cdf(margin / cfg(lg.key)["sigma"])
+    out.update(elo_home=rh, elo_away=ra, elo_w=w, elo_prob=norm_cdf((m_elo + adj) / cfg(lg.key)["sigma"]))
     return out

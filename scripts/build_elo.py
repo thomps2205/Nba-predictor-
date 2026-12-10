@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 from engine import elo  # noqa: E402
 
 CSV = ROOT / "third_party/NBA-Data-2010-2024/regular_season_totals_2010_2024.csv"
-COLS = ["GAME_ID", "GAME_DATE", "SEASON_YEAR", "TEAM_ABBREVIATION", "MATCHUP", "PTS"]
+COLS = ["TEAM_ID", "GAME_ID", "GAME_DATE", "SEASON_YEAR", "TEAM_ABBREVIATION", "MATCHUP", "PTS"]
 
 
 def live_season(season: str, tries: int = 4) -> pd.DataFrame:
