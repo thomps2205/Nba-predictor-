@@ -139,6 +139,19 @@ tr.out{opacity:.4}
 .rung small{grid-column:1/-1;font:500 .6875rem var(--font-mono);color:var(--text-tertiary)}
 .rung.long{border-color:rgba(var(--accent-2-rgb),.55)}
 .rung.long .num{color:var(--accent-2)}
+.bright{display:grid;gap:8px}
+.bfig{position:relative;height:120px}
+.bfig svg{position:absolute;inset:0;width:100%;height:100%}
+.bfig text{font-family:var(--font-mono);font-size:10px;fill:var(--text-tertiary)}
+.bfig .val{fill:var(--text);font-size:11px}
+.wo{font-size:.75rem;color:var(--text-secondary);margin-top:6px}
+.wo b{color:var(--warning);font-family:var(--font-mono);font-weight:500}
+.btn.sm{min-height:36px;padding:0 12px;font-size:.75rem;margin-top:8px}
+button.rung{font:inherit;color:inherit;cursor:pointer;text-align:left;min-height:44px}
+button.rung:hover{border-color:var(--border-hover)}
+button.rung[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+button.rung:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.br{align-items:start}
 @media(max-width:599px){.br{grid-template-columns:minmax(0,1fr)}.bh,.br{padding:12px}}
 /* views + prop research */
 .view[hidden]{display:none}
@@ -280,7 +293,7 @@ footer{border-top:1px solid var(--border);margin-top:28px;padding:18px 0 28px}
 
 <section id="boosts" class="view" hidden>
   <h2>Injury boosts</h2>
-  <p>Players whose minutes and numbers should rise tonight because teammates who've been playing are out. The model hands the missing minutes, shots and assists to the players still available, then gives the chance of reaching each milestone (like "4+ assists"). Compare the fair odds with your sportsbook's price: a leg is only worth it if the book pays more than fair.</p>
+  <p>Players whose minutes and numbers should rise tonight because teammates who've been playing are out. The model hands the missing minutes, shots and assists to the players still available, then gives the chance of reaching each milestone (like "4+ assists"). Each chart shows the last 10 games against the milestone you tap; bars outlined in amber, with a ring underneath, are games the injured teammate missed. Compare the fair odds with your sportsbook's price: a leg is only worth it if the book pays more than fair.</p>
   <div class="tabs" id="btabs" role="group" aria-label="Stat"></div>
   <div class="bgroups" id="bgroups"></div>
   <p class="note">Built from the ESPN injury report; ESPN doesn't post starting lineups before tip-off, so late scratches won't show until the report updates. Questionable players count as a 50% chance to sit. Only absences of players who appeared in at least 3 of the team's last 10 games count, because long-term injuries are already in teammates' recent numbers. Rebound and assist chances use a Poisson count model, points use the projection with last-10 spread. This tab hasn't been tested against real results yet.</p>
@@ -387,19 +400,21 @@ $('lad').innerHTML=T.map(t=>`<span class="a">${esc(t.abbr)}</span><div class="w$
 const SL={PTS:'pts',REB:'reb',AST:'ast'};
 let bcur='ALL';
 const sign=n=>(n>0?'+':'')+n;
+const BL={};
 const drawBoosts=()=>{
  const list=O.filter(o=>bcur==='ALL'||o.m===bcur);
  const groups=[];const idx={};
  list.forEach(o=>{if(!(o.t in idx)){idx[o.t]=groups.length;groups.push({t:o.t,gm:o.gm,out:o.out,rows:[]})}groups[idx[o.t]].rows.push(o)});
  $('bgroups').innerHTML=groups.length?groups.map(g=>`<div class="card bg"><div class="bh"><span class="mu">${esc(g.t)} <small>${esc(g.gm)}</small></span>
   <div class="outs">${g.out.map(x=>`<span class="chip">${esc(x.n)} ${esc(x.st)} <span class="num">· ${x.PTS} pts ${x.REB} reb ${x.AST} ast · ${x.MIN} min</span></span>`).join('')}</div></div>
-  ${g.rows.slice(0,8).map(o=>`<div class="br"><div><div class="pn">${esc(o.n)}</div><div class="ps">${SL[o.m]} L10 <span class="num">${o.l10}</span> → tonight <span class="num">${o.proj}</span> <span class="up">${sign(Math.round(o.lift*100))}%</span> · min ${o.mins} → ${o.pm}</div></div>
-   <div class="rungs">${o.lad.map(l=>`<div class="rung${l.p<.5?' long':''}"><b>${l.n}+ ${SL[o.m]}</b><span class="num">${pct(l.p)}</span><small>fair ${sign(l.fair)} · L10 ${l.h}/${l.k}</small></div>`).join('')}</div></div>`).join('')}</div>`).join(''):'<div class="card panel">No injury boosts for this stat tonight.</div>';
+  ${g.rows.slice(0,8).map(o=>{const k=O.indexOf(o);BL[k]=BL[k]??(o.lad.find(l=>l.p<.5)||o.lad[o.lad.length-1]).n;return `<div class="br" data-k="${k}"><div><div class="pn">${esc(o.n)}</div><div class="ps">${SL[o.m]} L10 <span class="num">${o.l10}</span> → tonight <span class="num">${o.proj}</span> <span class="up">${sign(Math.round(o.lift*100))}%</span> · min ${o.mins} → ${o.pm}</div>
+    <div class="wo" id="wo-${k}"></div><button type="button" class="btn sm" data-open="${k}">Open in Props</button></div>
+   <div class="bright"><div class="rungs">${o.lad.map(l=>`<button type="button" class="rung${l.p<.5?' long':''}" data-k="${k}" data-n="${l.n}" aria-pressed="${l.n===BL[k]}"><b>${l.n}+ ${SL[o.m]}</b><span class="num">${pct(l.p)}</span><small>fair ${sign(l.fair)} · L10 ${l.h}/${l.k}</small></button>`).join('')}</div>
+   <div class="bfig"><svg class="bc" id="bc-${k}" data-k="${k}" role="img" aria-label="${esc(o.n)} last 10 games, ${SL[o.m]}"></svg></div></div></div>`}).join('')}</div>`).join(''):'<div class="card panel">No injury boosts for this stat tonight.</div>';
  document.querySelectorAll('#btabs .btn').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===bcur));
 };
 $('btabs').innerHTML=[['ALL','All'],['PTS','Points'],['REB','Rebounds'],['AST','Assists']].map(m=>`<button type="button" class="btn" data-m="${m[0]}" id="bt-${m[0]}">${m[1]}</button>`).join('');
-$('btabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){bcur=b.dataset.m;drawBoosts()}});
-drawBoosts();
+$('btabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){bcur=b.dataset.m;drawBoosts();boostCharts()}});
 /* count-up KPIs (dashboard number-roll rule) */
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 if(!still){document.querySelectorAll('[data-n]').forEach(el=>{const n=+el.dataset.n,u=el.dataset.u,t0=performance.now();
@@ -511,6 +526,32 @@ $('fbody').addEventListener('keydown',e=>{if(e.key==='Enter')pick(e.target.close
 {const best=P.map((p,i)=>({i,p})).filter(x=>x.p.lines.PTS&&x.p.proj.PTS!=null).sort((a,b)=>Math.abs(b.p.proj.PTS-b.p.lines.PTS[0])/b.p.lines.PTS[0]-Math.abs(a.p.proj.PTS-a.p.lines.PTS[0])/a.p.lines.PTS[0])[0];
  const star=P.map((p,i)=>({i,p})).filter(x=>x.p.lines.PTS).sort((a,b)=>b.p.lines.PTS[0]-a.p.lines.PTS[0])[0];S.pi=(star||best||{i:0}).i}
 drawR();
+/* injury boost charts: last 10 games vs the chosen milestone; ring under a bar = injured teammate(s) didn't play */
+const byName=new Map(R.players.map(p=>[p.t+'|'+p.n,p]));
+const absentDates=o=>{const outs=o.out.map(x=>byName.get(o.t+'|'+x.n)).filter(Boolean);
+ return {outs,f:d=>outs.filter(q=>!q.log.some(r=>r[ci.d]===d)).map(q=>q.n)}};
+const miniChart=(s,o)=>{const W=s.clientWidth,H=s.clientHeight;if(!W)return;const p=byName.get(o.t+'|'+o.n);if(!p){s.innerHTML='';return}
+ const k=+s.dataset.k,line=BL[k]-.5,rows=p.log.slice(0,10).reverse(),mk=o.m,ab=absentDates(o);
+ const vals=rows.map(r=>val(r,mk)),top=Math.max(line*1.3,...vals,1),ml=4,mr=4,mt=16,mb=30,cw=W-ml-mr,ch=H-mt-mb,n=rows.length,gap=Math.max(3,cw/n*.2),bw=cw/n-gap;
+ const y=v=>mt+ch-(v/top)*ch;let g='';
+ rows.forEach((r,i)=>{const x=ml+i*(cw/n)+gap/2,v=vals[i],hit=v>line,miss=ab.f(r[ci.d]).length>0;
+  g+=`<rect x="${x}" y="${y(v)}" width="${bw}" height="${Math.max(y(0)-y(v),2)}" rx="3" fill="${hit?'var(--success)':'var(--error)'}"${miss?' stroke="var(--warning)" stroke-width="2"':''}/>`;
+  if(bw>12)g+=`<text class="val" x="${x+bw/2}" y="${y(v)-4}" text-anchor="middle">${v}</text>`;
+  if(miss)g+=`<circle cx="${x+bw/2}" cy="${H-mb+8}" r="4" fill="none" stroke="var(--warning)" stroke-width="2"/>`;
+  if(i%(W<360?2:1)===0)g+=`<text x="${x+bw/2}" y="${H-4}" text-anchor="middle">${r[ci.d].slice(5).replace('-','/')}</text>`});
+ g+=`<line x1="${ml}" x2="${W-mr}" y1="${y(line)}" y2="${y(line)}" stroke="var(--vegas)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+ s.innerHTML=g};
+const woText=o=>{const p=byName.get(o.t+'|'+o.n);if(!p)return '';const ab=absentDates(o);if(!ab.outs.length)return '';
+ const sz=p.log.filter(r=>r[ci.d]>=SEASON0),wo=sz.filter(r=>ab.f(r[ci.d]).length),wi=sz.filter(r=>!ab.f(r[ci.d]).length);
+ const a=rs=>mean(rs.map(r=>val(r,o.m))).toFixed(1),mn=rs=>mean(rs.map(r=>r[ci.min])).toFixed(0);
+ const who=ab.outs.length===1?esc(ab.outs[0].n.split(' ').slice(-1)[0]):'them';
+ return wo.length?`This season without ${who}: <b>${a(wo)}</b> ${SL[o.m]}, ${mn(wo)} min <span class="note">(${wo.length} game${wo.length>1?'s':''})</span> · with: ${wi.length?a(wi):'–'}, ${wi.length?mn(wi):'–'} min`:`Hasn't played without ${who} this season.`};
+const bro=new ResizeObserver(es=>es.forEach(e=>{const o=O[+e.target.dataset.k];if(o)miniChart(e.target,o)}));
+const boostCharts=()=>{bro.disconnect();document.querySelectorAll('.bc').forEach(s=>{bro.observe(s);const k=+s.dataset.k;const w=$('wo-'+k);if(w)w.innerHTML=woText(O[k])})};
+$('bgroups').addEventListener('click',e=>{const r=e.target.closest('.rung[data-n]');if(r){const k=+r.dataset.k;BL[k]=+r.dataset.n;
+  r.parentElement.querySelectorAll('.rung').forEach(b=>b.setAttribute('aria-pressed',b===r));miniChart($('bc-'+k),O[k]);return}
+ const op=e.target.closest('[data-open]');if(op){const o=O[+op.dataset.open],i=P.findIndex(p=>p.n===o.n&&p.t===o.t);if(i>=0){S.pi=i;S.mk=o.m;S.line=BL[+op.dataset.open]-.5;S.w='L10';S.posg=null;drawR();location.hash='research'}}});
+drawBoosts();boostCharts();
 const cro=new ResizeObserver(drawChart);cro.observe($('chart'));
 
 /* views on the hash */
