@@ -10,6 +10,7 @@ repos=(
   NocturneBear/NBA-Data-2010-2024           # CSV box scores / team totals 2010-2024 (feeds build_elo.py)
   luke-lite/NBA-Prediction-Modeling         # Elo vs ML classifiers over rolling 10/20/30-game windows
   AmrajKoonar/NBA-Games-Prediction-Model    # game-outcome model from box scores + standings
+  jaebradley/basketball_reference_web_scraper  # Python Basketball-Reference scraper (MIT); also pip-installed
   abresler/nbastatR                         # R data wrapper (MIT): reference for advanced-metric / four-factor formulas
   kyleskom/NBA-Machine-Learning-Sports-Betting  # XGBoost/NN moneyline + O/U, EV and Kelly (no licence: read only)
 )

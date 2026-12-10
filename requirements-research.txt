@@ -1,6 +1,10 @@
 # Offline research / feature-building tools. Not needed to run the Streamlit app (requirements.txt).
 -r requirements.txt
 py_ball>=1.42
+basketball_reference_web_scraper>=4.22
+tzdata            # its schedule parser needs the US/Eastern zone, missing on slim Linux images
+xgboost>=2
+scikit-learn>=1.4
 polyleven>=0.9
 pytest>=8
 # nba-on-court pins numpy<2 and polyleven<0.9, which don't build on Python 3.12+; it works fine with

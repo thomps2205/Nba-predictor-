@@ -6,6 +6,7 @@
 |---|---|---|
 | [swar/nba_api](https://github.com/swar/nba_api) | 1.12.0 | Already the app's optional stats.nba.com enrichment. `scripts/build_elo.py --live <season>` uses `LeagueGameFinder` to add seasons after 2023-24. |
 | [basketballrelativity/py_ball](https://github.com/basketballrelativity/py_ball) | 1.42 | Second stats.nba.com wrapper; useful for endpoints and examples that nba_api lacks. |
+| [jaebradley/basketball_reference_web_scraper](https://github.com/jaebradley/basketball_reference_web_scraper) | 4.22.1 | Basketball-Reference scraper (MIT). Tested live: season schedule with scores, team and player box scores by day, standings, advanced season totals (PER, BPM, VORP…). It works from cloud hosts, unlike stats.nba.com, so it's the way to fill 2024-25 onward for model training. Basketball-Reference blocks IPs that make more than ~20 requests a minute, so space calls ≥ 3 s apart and keep it out of the live app (ESPN covers that). It needs `tzdata` installed. |
 | [shufinskiy/nba-on-court](https://github.com/shufinskiy/nba-on-court) | 0.2.1 | Adds the 10 players on court to every play-by-play row, for lineup and rotation features. Its package pins `numpy<2` and `polyleven<0.9`, which don't build on Python 3.13, so it is installed with `--no-deps` next to current numpy and polyleven. It imports and runs that way. |
 
 ## Reference repos and datasets (`scripts/fetch_third_party.sh` → `third_party/`, git-ignored)
