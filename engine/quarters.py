@@ -8,7 +8,7 @@ Rules (ESPN play conventions):
   missed with "blocks" in the text -> participants[1] blocked it; 3-point attempt when pointsAttempted == 3.
 * free throw: type text starts "Free Throw".
 * rebounds: "Offensive Rebound" / "Defensive Rebound" with a player (team rebounds have none).
-* turnover: "turnover" in the text -> participants[0]; "steals" -> participants[1] stole it.
+* turnover: "turnover" in the type or text, or a violation in TOV_TYPES -> participants[0]; "steals" -> participants[1] stole it.
 * personal foul: "foul" in the type, not a turnover play, not a technical (box-score PF excludes technicals).
 * minutes: on-court tracking. Quarter 1 starts with ESPN's starters; later quarters start with whoever acts in the
   quarter before being subbed in (topped up from the previous quarter's closing five).
@@ -16,6 +16,8 @@ box_totals(summary) gives ESPN's official full-game box score, used to validate 
 """
 from __future__ import annotations
 
+# turnover plays whose type/text may not say "turnover" (older ESPN wording: "X bad pass (Y steals)", "X traveling")
+TOV_TYPES = {"Traveling", "Double Dribble", "Discontinued Dribble", "Palming", "Illegal Assist", "Offensive Goaltending"}
 STATS = ["min", "pts", "fgm", "fga", "fg3m", "fg3a", "ftm", "fta", "oreb", "dreb", "reb", "ast", "stl", "blk", "tov", "pf"]
 
 
@@ -147,7 +149,7 @@ def parse_game(summary: dict) -> list[dict]:
             elif t == "Defensive Rebound":
                 add(period, parts[0], "dreb")
                 add(period, parts[0], "reb")
-            elif "turnover" in low:
+            elif "turnover" in low or "turnover" in t.lower() or t in TOV_TYPES:
                 add(period, parts[0], "tov")
                 if "steal" in low and len(parts) > 1:
                     add(period, parts[1], "stl")

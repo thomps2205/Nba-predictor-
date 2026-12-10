@@ -86,6 +86,32 @@ extra XGBoost features didn't help.
 | 2025-26 | 1,231 (incl. Cup final) | 91 |
 | 2026-27 (to Dec 9) | 342 | — |
 
+## Per-quarter player stats: 2024-25, 2025-26, 2026-27 so far (in the repo)
+
+`data/player_quarters_<season>.csv.gz` has one row per player per quarter (OT periods are 5, 6, …) for every game,
+including the NBA Cup, play-in and playoffs. It's built from ESPN play-by-play by `engine/quarters.py`. Columns:
+`date, game_id, game_type, team, athlete_id, name, period, min, pts, fgm, fga, fg3m, fg3a, ftm, fta, oreb, dreb,
+reb, ast, stl, blk, tov, pf`. `athlete_id` is ESPN's id, the same one the app uses.
+
+| Season | Games | Player-quarter rows |
+|---|---|---|
+| 2024-25 | 1,321 | 98,141 |
+| 2025-26 | 1,322 | 100,061 |
+| 2026-27 (to Dec 9) | 342 | 26,356 |
+
+**Checked against the official box score.** Each player's quarters are summed and compared with ESPN's
+full-game box score. Over 64,536 player-games, every stat agrees for at least 99% of players: points 99.9%,
+3-pointers made 99.97%, minutes within 1 minute 99.9%, rebounds 99.0–99.3%. The remaining differences are
+plays that ESPN's play-by-play and box score record differently. Quirks handled:
+* End-of-quarter heaves aren't charged to the shooter.
+* Offensive fouls are sometimes logged only as a turnover play.
+* Older games word turnovers without the word "turnover".
+
+Minutes come from tracking who's on the floor: the starters, then substitutions, and at each new quarter whoever
+appears before being subbed in. `tests/test_quarters.py` checks a real game exactly, with 60 player-minutes per
+team per quarter. Refresh with `python scripts/pull_quarters.py 2027`. Raw play-by-play is cached (git-ignored)
+in `data/espn_pbp/`, so changes to the parser re-run offline.
+
 ## NBA stats model (live, 25% of the win probability)
 
 `python scripts/pull_bref.py 2025 2026 2027` downloads team box scores for 2024-25 onward into `data/bref/`
