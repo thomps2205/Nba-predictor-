@@ -16,6 +16,7 @@
 | [luke-lite/NBA-Prediction-Modeling](https://github.com/luke-lite/NBA-Prediction-Modeling) | 183 MB | **none** | Compares Elo with ML classifiers over rolling 10/20/30-game windows in SQLite. Read only; don't copy code. |
 | [AmrajKoonar/NBA-Games-Prediction-Model](https://github.com/AmrajKoonar/NBA-Games-Prediction-Model) | 1.4 GB | **none** | Game-outcome model built from box scores and standings. Read only. |
 | [kyleskom/NBA-Machine-Learning-Sports-Betting](https://github.com/kyleskom/NBA-Machine-Learning-Sports-Betting) | 152 MB | **none** | XGBoost / Keras moneyline and O/U models on season-to-date stats.nba.com team stats, with EV and Kelly sizing. Read only. Compared head to head below. |
+| [abresler/nbastatR](https://github.com/abresler/nbastatR) | 3 MB | MIT | An **R** data wrapper, not a model. Its main source is stats.nba.com, the same as nba_api, which times out from cloud hosts. It also scrapes Basketball-Reference, HoopsHype salaries, RealGM and Pro Sports Transactions. Its injury feed (rotoworld.com) is a page that's gone, and data.nba.net is retired. It isn't installed: the app is Python, and R adds nothing to its data sources. The useful parts are its MIT-licensed advanced-metric formulas in `R/advanced_metrics.R` (pace, four factors, ORtg/DRtg). |
 | swar/nba_api, py_ball, nba-on-court | small | MIT / yes | Full source, docs and examples for the libraries above. |
 
 A repo with no licence is all-rights-reserved by default, so study the ideas but write your own code.
