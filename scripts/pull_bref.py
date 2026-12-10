@@ -1,6 +1,7 @@
 """Download NBA team box scores from Basketball-Reference for seasons the 2010-2024 CSVs don't cover.
 
-    python scripts/pull_bref.py 2025 2026 2027     # season END years (2027 = 2026-27, played games so far)
+    python scripts/pull_bref.py 2025 2026 2027            # season END years (2027 = 2026-27, played games so far)
+    python scripts/pull_bref.py --players 2025 2026 2027  # player box scores instead of team box scores
 
 Writes data/bref/schedule_<year>.json and data/bref/box_<YYYY-MM-DD>.json (one per game day, skipped if
 already present). Basketball-Reference blocks IPs above ~20 requests/minute, so requests are spaced 3.5 s.
@@ -48,21 +49,23 @@ def schedule(year: int) -> list[dict]:
     return rows
 
 
-def main(years: list[int]) -> None:
+def main(years: list[int], players: bool = False) -> None:
+    prefix, fn = ("players", client.player_box_scores) if players else ("box", client.team_box_scores)
     OUT.mkdir(parents=True, exist_ok=True)
     today = date.today()
     for y in years:
         days = sorted({g["date"] for g in schedule(y) if g["home_pts"] is not None and g["date"] < today.isoformat()})
-        todo = [d for d in days if not (OUT / f"box_{d}.json").exists()]
+        todo = [d for d in days if not (OUT / f"{prefix}_{d}.json").exists()]
         print(f"{y}: {len(days)} game days, {len(todo)} to fetch (~{len(todo) * SPACING / 60:.0f} min)", flush=True)
         for i, d in enumerate(todo, 1):
             dd = datetime.fromisoformat(d)
-            rows = call(client.team_box_scores, day=dd.day, month=dd.month, year=dd.year)
-            (OUT / f"box_{d}.json").write_text(json.dumps([{k: _plain(v) for k, v in r.items()} for r in rows]))
+            rows = call(fn, day=dd.day, month=dd.month, year=dd.year)
+            (OUT / f"{prefix}_{d}.json").write_text(json.dumps([{k: _plain(v) for k, v in r.items()} for r in rows]))
             if i % 20 == 0:
                 print(f"  {y}: {i}/{len(todo)} ({d})", flush=True)
     print("done", flush=True)
 
 
 if __name__ == "__main__":
-    main([int(a) for a in sys.argv[1:]] or [2025, 2026, 2027])
+    args = [a for a in sys.argv[1:] if a != "--players"]
+    main([int(a) for a in args] or [2025, 2026, 2027], players="--players" in sys.argv)
