@@ -157,6 +157,20 @@ button.rung:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:599px){.br{grid-template-columns:minmax(0,1fr)}.bh,.br{padding:12px}}
 /* views + prop research */
 .view[hidden]{display:none}
+.psearch{position:relative;margin-top:18px;display:flex;align-items:center}
+.psearch>svg{position:absolute;left:14px;color:var(--text-tertiary);pointer-events:none}
+.psearch input{width:100%;font:400 1rem var(--font-body);min-height:48px;padding:0 14px 0 42px;border-radius:12px;border:1px solid var(--border);background:var(--surface-alt);color:var(--text)}
+.psearch input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.psr{position:absolute;z-index:6;top:calc(100% + 6px);left:0;right:0;max-height:min(60vh,420px);overflow:auto;background:var(--surface-alt);border:1px solid var(--border-hover);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.psr button{display:flex;width:100%;align-items:center;gap:10px;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);color:var(--text);font:inherit;min-height:52px;padding:8px 14px;cursor:pointer}
+.psr button:last-child{border-bottom:0}
+.psr button:hover,.psr button.on{background:var(--surface-hover)}
+.psr svg.lg{flex:none;width:26px;height:26px}
+.psr .nm{font-weight:600}
+.psr .sub{display:block;font-size:.75rem;color:var(--text-tertiary)}
+.psr .ln{margin-left:auto;font:500 .8125rem var(--font-mono);color:var(--accent);white-space:nowrap}
+.psr .none{padding:14px;color:var(--text-tertiary);font-size:.875rem}
+
 .rs{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;margin-top:20px;align-items:start}
 .rmain{padding:16px;display:grid;gap:12px}
 .rhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 16px;align-items:flex-start}
@@ -258,6 +272,11 @@ footer{border-top:1px solid var(--border);margin-top:28px;padding:18px 0 28px}
 <main class="wrap">
 <p id="loading" class="note" style="padding:40px 0">Loading tonight's slate…</p>
 <section id="research" class="view" hidden>
+  <div class="psearch" role="search">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    <input id="ps" type="search" placeholder="Search tonight's players or teams" aria-label="Search tonight's players" autocomplete="off" aria-controls="psr" aria-expanded="false">
+    <div class="psr" id="psr" role="listbox" hidden></div>
+  </div>
   <div class="rs">
     <div class="card rmain">
       <div class="rhead" id="rhead"></div>
@@ -346,6 +365,7 @@ const MK=[['PTS','Points'],['REB','Rebounds'],['AST','Assists'],['PRA','Pts+Reb+
 $('dt').textContent=D.date?'· '+D.date:'';
 const G=D.games.map(g=>{const h=imp(g.line.ml_home),a=imp(g.line.ml_away);const vh=h&&a?h/(h+a):null;
   return {...g,vh,msp:+(g.pts_away-g.pts_home).toFixed(1),gap:vh==null?0:g.p_home-vh,props:D.props[g.id]||[]}});
+if(!G.length){document.querySelector('main').innerHTML=`<section style="padding:48px 0"><h1>No NBA games ${esc(D.date||'today')}</h1><p>The board updates every day; check back tomorrow.</p></section>`;document.querySelector('.nav .wrap').querySelectorAll('a').forEach(a=>a.remove());return}
 const agree=G.filter(g=>g.vh!=null&&(g.p_home>=.5)===(g.vh>=.5)).length;
 const big=[...G].sort((x,y)=>Math.abs(y.gap)-Math.abs(x.gap))[0];
 const nProps=G.reduce((s,g)=>s+g.props.length,0);
@@ -541,6 +561,22 @@ $('fbody').addEventListener('keydown',e=>{if(e.key==='Enter')pick(e.target.close
 {const best=P.map((p,i)=>({i,p})).filter(x=>x.p.lines.PTS&&x.p.proj.PTS!=null).sort((a,b)=>Math.abs(b.p.proj.PTS-b.p.lines.PTS[0])/b.p.lines.PTS[0]-Math.abs(a.p.proj.PTS-a.p.lines.PTS[0])/a.p.lines.PTS[0])[0];
  const star=P.map((p,i)=>({i,p})).filter(x=>x.p.lines.PTS).sort((a,b)=>b.p.lines.PTS[0]-a.p.lines.PTS[0])[0];S.pi=(star||best||{i:0}).i}
 drawR();
+/* player search at the top of the Props view */
+{const inp=$('ps'),box=$('psr');let hits=[],on=-1;
+ const close=()=>{box.hidden=true;inp.setAttribute('aria-expanded','false');on=-1};
+ const render=()=>{const q=inp.value.trim().toLowerCase();if(!q){close();return}
+  const words=q.split(/\s+/);
+  hits=P.map((p,i)=>({p,i,h:(p.n+' '+p.t+' '+p.o).toLowerCase()})).filter(x=>words.every(w=>x.h.includes(w)))
+   .sort((a,b)=>(b.p.n.toLowerCase().startsWith(q)-a.p.n.toLowerCase().startsWith(q))||(b.p.lines.PTS?1:0)-(a.p.lines.PTS?1:0)||a.p.n.localeCompare(b.p.n)).slice(0,25);
+  box.innerHTML=hits.length?hits.map((x,j)=>{const b=baseLine(x.p,S.mk);return `<button type="button" role="option" data-i="${x.i}" class="${j===on?'on':''}"><svg class="lg" viewBox="0 0 48 48"><use href="#lg-${esc(x.p.t)}"/></svg><span><span class="nm">${esc(x.p.n)}</span><span class="sub">${esc(x.p.t)} ${x.p.home?'vs':'@'} ${esc(x.p.o)} · ${esc(x.p.tip)} PM · ${esc(x.p.st)}</span></span><span class="ln">${esc(MKI[S.mk][0])} ${b.l}</span></button>`}).join(''):'<div class="none">No player tonight matches that.</div>';
+  box.hidden=false;inp.setAttribute('aria-expanded','true')};
+ const choose=i=>{S.pi=i;S.line=null;S.posg=null;if(!win(pl(),S.w).length)S.w='L10';inp.value='';close();inp.blur();drawR();document.querySelector('.rmain').scrollIntoView({behavior:still?'auto':'smooth',block:'start'})};
+ inp.addEventListener('input',()=>{on=-1;render()});
+ inp.addEventListener('focus',render);
+ inp.addEventListener('keydown',e=>{if(box.hidden)return;if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();on=Math.max(0,Math.min(hits.length-1,on+(e.key==='ArrowDown'?1:-1)));render()}
+  else if(e.key==='Enter'){e.preventDefault();const x=hits[on<0?0:on];if(x)choose(x.i)}else if(e.key==='Escape')close()});
+ box.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)choose(+b.dataset.i)});
+ document.addEventListener('click',e=>{if(!e.target.closest('.psearch'))close()});}
 /* injury boost charts: last 10 games vs the chosen milestone; ring under a bar = injured teammate(s) didn't play */
 const byName=new Map(R.players.map(p=>[p.t+'|'+p.n,p]));
 const absentDates=o=>{const outs=o.out.map(x=>byName.get(o.t+'|'+x.n)).filter(Boolean);
