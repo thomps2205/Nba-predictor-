@@ -2047,6 +2047,14 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
             act = grade.actual_value(kind, m, box.get(str(r["Id"])))
             side = "Over" if r[f"P_{m}"] > r["_info"]["line"] else "Under"
             r["_actual"], r["_result"] = act, grade.result(side, r["_info"]["line"], act)
+    n_pp = sum(1 for r in recs if r["_info"].get("src") == "PrizePicks")
+    if n_pp:
+        pp_only = st.toggle(f"Only PrizePicks lines ({n_pp} of {len(recs)} players here)", key=f"pp_only_{sport}")
+        if pp_only:
+            recs = [r for r in recs if r["_info"].get("src") == "PrizePicks"]
+    elif linesmod.manual_pp(lg):
+        note(f"No PrizePicks {mlabels[m]} lines for this game in the board you loaded — switch games or markets "
+             "(or ESPN already has a real sportsbook line for these players).")
     rank = {"BET": 0, "PASS": 1, "NO LINE": 2}
     recs.sort(key=lambda r: (rank.get(r["_info"]["verdict"]["verdict"], 3),
                              not r["_info"]["verdict"].get("lean", True), -r["_conf"], -r["_e"]))

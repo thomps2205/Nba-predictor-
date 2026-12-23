@@ -127,6 +127,9 @@ letter-spacing:.04em}
 .sim-line{position:absolute;top:-4px;bottom:0;border-left:1.5px dashed rgba(255,255,255,.7)}
 .sim-axis{display:flex;justify-content:space-between;font-size:.58rem;color:var(--muted);margin-top:2px}
 .sim-foot{font-size:.62rem;color:var(--muted);margin-top:5px;line-height:1.35}
+.srcchip{font-size:.58rem;font-weight:900;padding:1px 5px;border-radius:5px;margin-left:4px;letter-spacing:.03em}
+.srcchip.pp{background:#7c3aed;color:#fff}.srcchip.ud{background:#facc15;color:#111}
+.srcchip.bk{background:var(--blue-bg);color:var(--blue)}.srcchip.est{background:var(--card2);color:var(--muted)}
 .mvchip{font-size:.6rem;font-weight:800;padding:1px 5px;border-radius:5px;margin-left:4px;white-space:nowrap}
 .mvchip.up{background:var(--green-bg);color:var(--green)}.mvchip.dn{background:var(--red-bg);color:var(--red)}
 </style>
@@ -171,7 +174,9 @@ def pick_row(r: dict, m: str, label: str, info: dict, conf: int) -> str:
     line = info["line"]
     over = r[f"P_{m}"] > line
     edge = r[f"P_{m}"] - line
-    side = "Over" if over else "Under"
+    src = info.get("src", "")
+    pp = src in ("PrizePicks", "Underdog")
+    side = ("More" if over else "Less") if pp else ("Over" if over else "Under")
     vb = info["verdict"]["verdict"]
     cls, ic = {"BET": ("bet", "🟢"), "NO LINE": ("noline", "⚪")}.get(vb, ("pass", "🟡"))
     pill = f'<span class="vpill {cls} sm">{ic} {vb}</span>'
@@ -183,9 +188,16 @@ def pick_row(r: dict, m: str, label: str, info: dict, conf: int) -> str:
                 f'{"🔥" if mv.get("steam") else ""}</span>')
     return (f'<div class="pk">{_shot(r["Headshot"], r["Player"], "shot")}<div class="mid">'
             f'<div class="nm">{esc(r["Player"])}</div><div class="rec"><b class="{"pos" if over else "neg"}">{side}</b> '
-            f'{line:g} {esc(label)} {pill} {res}</div></div>'
+            f'{line:g} {esc(label)} {pill} {res}{_src_chip(src)}</div></div>'
             f'<div class="ed {"pos" if vb == "BET" else "amb" if vb == "PASS" else "mut"}">+{abs(edge):.1f} edge</div>'
             f'{ring(conf, True)}</div>')
+
+
+def _src_chip(src: str) -> str:
+    """Where the line came from: PrizePicks / Underdog / a sportsbook / an estimate."""
+    tag = {"PrizePicks": ("pp", "PP"), "Underdog": ("ud", "UD"), "ESPN odds": ("bk", "Book"),
+           "Sportsbooks": ("bk", "Book"), "Implied line": ("est", "est."), "Model line": ("est", "est.")}.get(src)
+    return f'<span class="srcchip {tag[0]}">{tag[1]}</span>' if tag else ""
 
 
 def _result_chip(r: dict) -> str:
