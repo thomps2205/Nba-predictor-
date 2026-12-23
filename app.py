@@ -781,6 +781,34 @@ def render_soccer() -> None:
         render_parlays(legs)
 
 
+def pp_loader(lg_: League) -> None:
+    """PrizePicks blocks server requests, so the board can be loaded from the user's own browser."""
+    have = linesmod.manual_pp(lg_)
+    ids = linesmod.PP_LEAGUE_IDS.get(lg_.key)
+    url = (f"https://api.prizepicks.com/projections?league_id={ids[0]}&per_page=250&single_stat=true"
+           if ids else "https://api.prizepicks.com/projections")
+    with st.expander(f"📋 Load PrizePicks lines{f' · {len(have)} loaded' if have else ''}"):
+        st.markdown(f"PrizePicks blocks requests from servers, so load the board from your phone: open "
+                    f"[this link]({url}) in your browser, then **select all → copy** and paste it below "
+                    f"(or save the page and upload the file). Lines stay loaded for 12 hours.")
+        txt = st.text_area("PrizePicks JSON", key=f"pp_paste_{lg_.key}", height=90,
+                           label_visibility="collapsed", placeholder='{"data": [...], "included": [...]}')
+        up = st.file_uploader("…or upload the saved page", type=["json", "txt"], key=f"pp_file_{lg_.key}")
+        raw = (up.getvalue().decode("utf-8", "ignore") if up is not None else (txt or "")).strip()
+        if raw and st.button("Load lines", key=f"pp_load_{lg_.key}", width="stretch"):
+            try:
+                n = linesmod.save_manual_pp(lg_, raw)
+            except Exception as e:
+                st.error(f"That doesn't look like the PrizePicks JSON ({type(e).__name__}). Copy the whole page.")
+            else:
+                if n:
+                    cached_lines.clear()
+                    st.toast(f"Loaded {n} PrizePicks lines.")
+                    st.rerun()
+                else:
+                    st.warning(f"No {lg_.label} lines matched in that board — check the league in the link.")
+
+
 def prop_edge(r: dict, m: str, book: tuple | None) -> float:
     """Projection minus the sportsbook line when one exists, else minus the last-5 average."""
     return r[f"P_{m}"] - (book[0] if book else r[f"A5_{m}"])
@@ -1978,6 +2006,7 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
            "stat, rounded to .5. Every card is judged 🟢 BET / 🟡 PASS on projection vs. line"
          + ("" if _odds_api_key() else " · add an ODDS_API_KEY in Streamlit secrets for real sportsbook lines")
          + ".")
+    pp_loader(lg)
     if df.empty:
         empty_card("No players with recent game logs for this matchup yet.")
         return

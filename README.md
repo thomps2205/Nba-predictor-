@@ -178,6 +178,9 @@ streamlit run app.py
     62–85% model probability (higher means the price is too short) and a ≥ 60% last-10 hit rate.
   * Props without a PrizePicks / Underdog line use an estimated line (last-10 average), marked "est. line".
 * **Injuries** (NBA, NFL, NHL) shows ESPN's report for every team on the slate.
+* **PrizePicks lines:** PrizePicks puts its API behind bot protection, so requests from servers (including Streamlit Cloud) get a captcha. The app requests the board directly with built-in league IDs (NBA 7, NHL 8, NFL 9, CBB 20). When that's blocked, there are two ways in:
+  * "📋 Load PrizePicks lines" in Player Props: open the /projections link on your phone, copy the page and paste it, or upload the saved file. The lines stay loaded for 12 hours.
+  * An ODDS_API_KEY: the app requests The Odds API's `us_dfs` region, which carries PrizePicks and Underdog.
 * **🎲 10,000-game simulation** (`engine/sim.py`): every player-prop hit chance now comes from 10,000 simulated games, not a bell-curve formula.
   * **How each game is simulated:** each sim draws the player's role for the night, including a chance of a blowout that cuts his minutes. It then draws his opportunity spread from his own recent games, shrunk toward league norms for small samples, and finally the stat itself. Counts come out as whole numbers. Yards are zero-inflated, since some games he barely touches the ball.
   * **Where it applies:** BET/PASS decisions, alt-line ladders, parlays and the streak builder all use it.

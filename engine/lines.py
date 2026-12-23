@@ -20,6 +20,9 @@ PP_HEADERS = {"User-Agent": BROWSER_UA, "Accept": "application/json", "Referer":
 UD_HEADERS = {"User-Agent": BROWSER_UA, "Accept": "application/json", "Referer": "https://underdogfantasy.com/",
               "Origin": "https://underdogfantasy.com"}
 
+# PrizePicks board league ids (used directly, so a blocked /leagues call doesn't knock PrizePicks out)
+PP_LEAGUE_IDS = {"NBA": ["7"], "NFL": ["9"], "NHL": ["8"], "NCAAB": ["20"]}
+
 # Board league / sport names per app sport
 BOARD_NAMES = {"NBA": {"NBA"}, "NCAAB": {"CBB", "NCAAB", "CBK"}, "NFL": {"NFL"}, "NHL": {"NHL"}}
 
@@ -33,37 +36,77 @@ STAT_MAP = {
 
 
 def _prizepicks(lg: League) -> dict[tuple[str, str], float]:
-    if flag_active("pp_down.flag", DOWN_TTL):
-        return {}
+    if flag_active(f"pp_down_{lg.key}.flag", DOWN_TTL):
+        return manual_pp(lg)
     try:
-        leagues = disk_cached("pp_leagues", 24 * 3600, lambda: http_json(PP_LEAGUES, headers=PP_HEADERS, retries=1))
-        ids = [str(d.get("id")) for d in leagues.get("data", []) or []
-               if str((d.get("attributes") or {}).get("name", "")).upper() in BOARD_NAMES.get(lg.key, set())]
+        ids = list(PP_LEAGUE_IDS.get(lg.key, []))
+        if not ids:  # other boards: look the league id up
+            leagues = disk_cached("pp_leagues", 24 * 3600, lambda: http_json(PP_LEAGUES, headers=PP_HEADERS, retries=1))
+            ids = [str(d.get("id")) for d in leagues.get("data", []) or []
+                   if str((d.get("attributes") or {}).get("name", "")).upper() in BOARD_NAMES.get(lg.key, set())]
         out: dict[tuple[str, str], float] = {}
         for lid in ids:
             raw = disk_cached(f"pp_proj|{lid}", TTL_LINES, lambda lid=lid: http_json(
-                PP_PROJECTIONS, {"league_id": lid, "per_page": "1000", "single_stat": "true"},
+                PP_PROJECTIONS, {"league_id": lid, "per_page": "250", "single_stat": "true"},
                 headers=PP_HEADERS, retries=1))
-            players = {str(i.get("id")): (i.get("attributes") or {}) for i in raw.get("included", []) or []
-                       if i.get("type") in ("new_player", "player")}
-            for d in raw.get("data", []) or []:
-                if d.get("type") != "projection":
-                    continue
-                at = d.get("attributes") or {}
-                if at.get("odds_type", "standard") not in ("standard", None):  # skip goblin/demon alt lines
-                    continue
-                rel = ((d.get("relationships") or {}).get("new_player") or {}).get("data") or {}
-                pl = players.get(str(rel.get("id")), {})
-                name = pl.get("display_name") or pl.get("name") or ""
-                m = STAT_MAP[lg.kind].get(str(at.get("stat_type", "")).lower().strip())
-                line = num(at.get("line_score"), default=float("nan"))
-                if name and m and line == line:
-                    out.setdefault((norm_name(name), m), line)
+            for k, v in parse_pp(raw, lg.kind).items():
+                out.setdefault(k, v)
         return out
     except Exception as e:
-        set_flag("pp_down.flag")
-        NOTES["prizepicks"] = f"PrizePicks lines unavailable ({type(e).__name__}); trying Underdog."
+        set_flag(f"pp_down_{lg.key}.flag")
+        manual = manual_pp(lg)
+        if manual:
+            NOTES["prizepicks"] = f"PrizePicks board loaded by you ({len(manual)} lines)."
+            return manual
+        NOTES["prizepicks"] = (f"PrizePicks blocks server requests ({type(e).__name__}) — load the board yourself in "
+                               "Player Props, or add an ODDS_API_KEY (its DFS region carries PrizePicks).")
         return {}
+
+
+def parse_pp(raw: dict, kind: str) -> dict[tuple[str, str], float]:
+    """{(normalized name, market): line} from a PrizePicks /projections JSON payload (standard lines only)."""
+    players = {str(i.get("id")): (i.get("attributes") or {}) for i in raw.get("included", []) or []
+               if i.get("type") in ("new_player", "player")}
+    out: dict[tuple[str, str], float] = {}
+    for d in raw.get("data", []) or []:
+        if d.get("type") != "projection":
+            continue
+        at = d.get("attributes") or {}
+        if at.get("odds_type", "standard") not in ("standard", None):  # skip goblin/demon alt lines
+            continue
+        rel = ((d.get("relationships") or {}).get("new_player") or {}).get("data") or {}
+        pl = players.get(str(rel.get("id")), {})
+        name = pl.get("display_name") or pl.get("name") or ""
+        m = STAT_MAP.get(kind, {}).get(str(at.get("stat_type", "")).lower().strip())
+        line = num(at.get("line_score"), default=float("nan"))
+        if name and m and line == line:
+            out.setdefault((norm_name(name), m), line)
+    return out
+
+
+MANUAL_TTL = 12 * 3600
+
+
+def save_manual_pp(lg: League, text: str) -> int:
+    """Store a PrizePicks board the user pasted / uploaded (JSON from the /projections URL). Returns line count."""
+    import json as _json
+
+    raw = _json.loads(text)
+    lines = parse_pp(raw, lg.kind)
+    if lines:
+        from .common import cache_write
+        cache_write(f"pp_manual|{lg.key}", {"lines": [[k[0], k[1], v] for k, v in lines.items()]})
+    return len(lines)
+
+
+def manual_pp(lg: League) -> dict[tuple[str, str], float]:
+    from .common import cache_fresh, cache_read
+
+    key = f"pp_manual|{lg.key}"
+    if not cache_fresh(key, MANUAL_TTL):
+        return {}
+    d = cache_read(key) or {}
+    return {(n, m): float(v) for n, m, v in d.get("lines", [])}
 
 
 def _underdog(lg: League) -> dict[tuple[str, str], float]:
@@ -228,7 +271,7 @@ def odds_api_props(lg: League, home_name: str, away_name: str, game_date, api_ke
         markets = ",".join(ODDS_MARKETS[lg.kind])
         raw = disk_cached(f"oddsapi_props|{lg.key}|{ev['id']}", TTL_ODDS_API, lambda: http_json(
             f"{ODDS_API}/{sport}/events/{ev['id']}/odds",
-            {"apiKey": api_key, "regions": "us", "markets": markets, "oddsFormat": "american"}, retries=1))
+            {"apiKey": api_key, "regions": "us,us_dfs", "markets": markets, "oddsFormat": "american"}, retries=1))
     except Exception as e:
         set_flag(f"oddsapi_down_{lg.key}.flag")
         NOTES["oddsapi"] = f"The Odds API unavailable ({type(e).__name__})."
