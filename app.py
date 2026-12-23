@@ -35,13 +35,16 @@ import engine.streaks
 import engine.challenge
 import engine.feedback
 import engine.learner
+import engine.movement
+import engine.pbp
+import engine.sim
 import engine.decide
 import engine.report
 import engine.grade
 import engine.ui
 
-_ENGINE = [engine.common, engine.decide, engine.espn, engine.teams, engine.props, engine.streaks, engine.lines, engine.news, engine.ufc,
-           engine.ufc_props, engine.parlays, engine.challenge, engine.feedback, engine.learner, engine.ui, engine.report, engine.grade]  # dependency order
+_ENGINE = [engine.common, engine.sim, engine.decide, engine.espn, engine.teams, engine.props, engine.streaks, engine.lines, engine.news, engine.ufc,
+           engine.ufc_props, engine.parlays, engine.challenge, engine.feedback, engine.learner, engine.movement, engine.pbp, engine.ui, engine.report, engine.grade]  # dependency order
 
 
 @st.cache_resource(show_spinner=False)
@@ -65,7 +68,7 @@ def _refresh_engine() -> None:
 
 _refresh_engine()
 
-from engine import decide, grade, report, espn, lines as linesmod, news as newsmod, parlays, props as propmod, teams, streaks as streakmod, challenge as chmod, feedback as fbmod, learner as lrn, ufc, ufc_props  # noqa: E402
+from engine import decide, grade, report, espn, lines as linesmod, news as newsmod, parlays, props as propmod, teams, streaks as streakmod, challenge as chmod, feedback as fbmod, learner as lrn, movement as mvmod, pbp as pbpmod, ufc, ufc_props  # noqa: E402
 from engine.common import ET, NOTES, cache_fresh, clear_disk_cache, fmt_spread, ml_to_prob, norm_name  # noqa: E402
 from engine.espn import LEAGUES, League  # noqa: E402
 from engine.ui import (CSS, H, avatar_html, edge_badge, empty_card, esc, ladder_html,  # noqa: E402
@@ -284,6 +287,17 @@ def matchup_card(g: dict, p: dict | None, b2b: set[str], kind: str, badge: str =
         tags += '<span class="pill info">Neutral</span>'
     if p and p.get("blend_w") is not None:
         tags += f'<span class="pill info">{p["blend_w"] * 100:.0f}% model · {100 - p["blend_w"] * 100:.0f}% mkt</span>'
+    lk = g.get("league") or (lg.key if lg else None)
+    if lk:
+        try:
+            hist_ = mvmod.load(lk, g["id"])
+            for mk, lab in (("spread", "Spread"), ("total", "Total")):
+                sm = mvmod.summary(hist_.get(f"game|{mk}") or [], mk)
+                if sm and sm["delta"]:
+                    tags += (f'<span class="pill {"b2b" if sm["steam"] else "info"}">{lab} {sm["open"]:g}→'
+                             f'{sm["now"]:g}{" 🔥" if sm["steam"] else ""}</span>')
+        except Exception:
+            pass
     tip = g["tip"].strftime("%a %-I:%M %p ET") if g["tip"] is not None else ""
     dec = 1 if kind in ("hockey", "soccer") else 0
 
@@ -969,6 +983,14 @@ def render_team_sport() -> None:
 
     for g in games:  # live / final games: recover the pregame (closing) line
         espn.ensure_odds(lg, g)
+        if g["state"] == "pre":  # line-movement history for spreads / totals / moneylines
+            o = g["odds"]
+            try:
+                mvmod.record(lg.key, g["id"], {"game|spread": (o.get("spread_home"), None, None, o.get("source", "ESPN")),
+                                               "game|total": (o.get("total"), None, None, o.get("source", "ESPN")),
+                                               "game|ml": (o.get("ml_home"), None, None, o.get("source", "ESPN"))})
+            except Exception:
+                pass
     slate, inj = load_team_data(sport, games)
     projections, b2b = slate["projections"], slate["b2b"]
 
@@ -1614,9 +1636,187 @@ GLOG_COLS = {"basketball": [("MIN", "MIN"), ("PTS", "PTS"), ("REB", "REB"), ("AS
 
 
 def book_for(g: dict) -> dict:
-    return {**cached_lines(lg.key, bucket(5)), **cached_odds_api(lg.key, g["home"]["name"], g["away"]["name"],
-                                                                  bucket(30)),
-            **cached_espn_props(lg.key, g["id"], bucket(5))}
+    return game_book(g)[0]
+
+
+def game_book(g: dict) -> tuple[dict, dict]:
+    """(merged prop lines, per-sportsbook lines) for a game; records both for line-movement tracking."""
+    oa = dict(cached_odds_api(lg.key, g["home"]["name"], g["away"]["name"], bucket(30)))
+    books = oa.pop(linesmod.BOOKS_KEY, {}) or {}
+    book = {**cached_lines(lg.key, bucket(5)), **oa, **cached_espn_props(lg.key, g["id"], bucket(5))}
+    if g.get("state") == "pre":
+        try:
+            entries = {f"{m}|{k}": (v[0], v[2] if len(v) > 2 else None, v[3] if len(v) > 3 else None, v[1])
+                       for (k, m), v in book.items() if isinstance(v, tuple)}
+            for (name, m), per in books.items():
+                for title, d in per.items():
+                    entries[f"book:{title}|{m}|{name}"] = (d.get("line"), d.get("over"), d.get("under"), title)
+            mvmod.record(lg.key, g["id"], entries)
+        except Exception:
+            pass
+    return book, books
+
+
+def prop_move(gid: str, pid: str, name: str, m: str) -> dict | None:
+    """Tracked movement for one player's prop line (by ESPN athlete id first, then name)."""
+    hist = mvmod.load(lg.key, gid)
+    pts = hist.get(f"{m}|id:{pid}") or hist.get(f"{m}|{norm_name(name)}")
+    return mvmod.summary(pts, m) if pts else None
+
+
+def _ago(ts: int | None) -> str:
+    if not ts:
+        return ""
+    d = datetime.now(ET) - datetime.fromtimestamp(ts, ET)
+    mins = int(d.total_seconds() // 60)
+    return f"{mins}m ago" if mins < 60 else (f"{mins // 60}h ago" if mins < 48 * 60 else f"{mins // 1440}d ago")
+
+
+def movement_card(gid: str, pid: str, name: str, m: str, label: str, books: dict) -> str:
+    """Opened -> now, when it moved, the recent timeline, and every sportsbook's current line (stale ones flagged)."""
+    hist = mvmod.load(lg.key, gid)
+    pts = hist.get(f"{m}|id:{pid}") or hist.get(f"{m}|{norm_name(name)}") or []
+    per = books.get((norm_name(name), m)) or {}
+    if not pts and not per:
+        return ""
+    body = ""
+    if pts:
+        sm = mvmod.summary(pts, m)
+        arrow = "▲" if sm["delta"] > 0 else "▼" if sm["delta"] < 0 else "■"
+        cls = "pos" if sm["delta"] > 0 else "neg" if sm["delta"] < 0 else ""
+        tag = ' <span class="pill b2b">STEAM</span>' if sm["steam"] else ""
+        moved = f' · last moved {_ago(sm["moved_at"])}' if sm["moved_at"] else " · hasn't moved"
+        tl = "".join(
+            f'<div class="mv-r"><span>{datetime.fromtimestamp(p_[0], ET):%a %-I:%M %p}</span><span>{p_[1]:g}</span>'
+            f'<span>{"" if p_[2] is None else f"{p_[2]:+.0f}"}</span><span>{esc(str(p_[4]))}</span></div>'
+            for p_ in pts[-6:][::-1])
+        body += (f'<div class="mv-top"><span>Opened <b>{sm["open"]:g}</b> → now <b>{sm["now"]:g}</b></span>'
+                 f'<span class="{cls}">{arrow} {abs(sm["delta"]):g}{tag}</span></div>'
+                 f'<div class="pt-note">Tracked since {_ago(sm["since"])}{moved}</div>'
+                 f'<div class="ptab"><div class="mv-r head"><span>Seen</span><span>Line</span><span>Over</span>'
+                 f'<span>Source</span></div>{tl}</div>')
+    if per:
+        lines_ = [d["line"] for d in per.values() if d.get("line") is not None]
+        hi, lo = max(lines_), min(lines_)
+        rows_ = []
+        for title, d in sorted(per.items(), key=lambda kv: -kv[1].get("line", 0)):
+            ln = d.get("line")
+            note_ = ""
+            if hi != lo and ln == lo:
+                note_ = '<span class="pos">lowest · best Over</span>'
+            elif hi != lo and ln == hi:
+                note_ = '<span class="neg">highest · best Under</span>'
+            op_ = "" if d.get("over") is None else f"{d.get('over'):+.0f}"
+            up_ = "" if d.get("under") is None else f"{d.get('under'):+.0f}"
+            rows_.append(f'<div class="mv-r"><span>{esc(title)}</span><span>{ln:g}</span>'
+                         f'<span>{op_} / {up_}</span><span>{note_}</span></div>')
+        body += (f'<div class="sub-h">Sportsbooks right now</div><div class="ptab"><div class="mv-r head"><span>Book'
+                 f'</span><span>Line</span><span>Over / Under</span><span></span></div>{"".join(rows_)}</div>'
+                 + ('<div class="pt-note">Books that haven\'t moved with the rest are the stale lines worth '
+                    'shopping.</div>' if hi != lo else ""))
+    return (f'<div class="card"><div class="sub-h" style="margin-top:0">📈 Line movement · {esc(label)}</div>'
+            f'{body}</div>')
+
+
+def pbp_card(g: dict, pid: str, name: str, team_abbr: str, m: str) -> str:
+    """Play-by-play splits for a player vs tonight's opponent (NBA shot zones, NFL run direction / pass areas)."""
+    if lg.kind not in ("basketball", "football"):
+        return ""
+    if lg.kind == "basketball" and m not in ("PTS", "PRA"):
+        return ""
+    role = {"RUSH": "run", "REC": "rec", "RECS": "rec", "PASS": "pass"}.get(m) if lg.kind == "football" else "shot"
+    if not role:
+        return ""
+    side = "home" if g["home"]["abbr"] == team_abbr else "away"
+    tid, oid = g[side]["id"], g["away" if side == "home" else "home"]["id"]
+    try:
+        ids = {t: pbpmod.recent_event_ids(lg, t, g["date"] or today_et) for t in (tid, oid)}
+    except Exception:
+        return ""
+    allids = sorted({e for v in ids.values() for e in v})
+    fails = prefetch([(f"pbp|{lg.key}|{e}", pbpmod.TTL_FINAL, lambda e=e: pbpmod.game_plays(lg, e)) for e in allids],
+                     "Loading play-by-play")
+    team_games = {}
+    for t, evs in ids.items():
+        team_games[t] = []
+        for e in evs:
+            try:
+                team_games[t].append(pbpmod.game_plays(lg, e))
+            except Exception:
+                continue
+    n_me, n_opp = len(team_games.get(tid, [])), len(team_games.get(oid, []))
+    if not n_me or not n_opp:
+        return ""
+    opp = g["away" if side == "home" else "home"]["abbr"]
+
+    def pct(a, b):
+        return f"{a / b * 100:.0f}%" if b else "—"
+
+    if role == "shot":
+        z = pbpmod.nba_shot_splits(team_games, tid, oid, pid)
+        tot = sum(v["pa"] for v in z.values())
+        if not tot:
+            return ""
+        rows_ = []
+        for zone, v in z.items():
+            opp_fg, lg_fg = (v["om"] / v["oa"] if v["oa"] else None), (v["lm"] / v["la"] if v["la"] else None)
+            cls = "" if opp_fg is None or lg_fg is None else ("pos" if opp_fg > lg_fg + 0.02 else "neg" if opp_fg < lg_fg - 0.02 else "")
+            rows_.append(f'<div class="pb-r"><span class="sg">{esc(zone)}</span><span>{pct(v["pa"], tot)}</span>'
+                         f'<span>{pct(v["pm"], v["pa"])}</span><span class="{cls}">{pct(v["om"], v["oa"])}</span>'
+                         f'<span>{pct(v["lm"], v["la"])}</span></div>')
+        head = ('<div class="pb-r head"><span>Zone</span><span>His shots</span><span>His FG%</span>'
+                f'<span>{esc(opp)} allow</span><span>League</span></div>')
+        foot = (f'{tot} field-goal attempts over his team\'s last {n_me} games; {esc(opp)} allowed numbers from its '
+                f'last {n_opp}. Green = {esc(opp)} gives up more than league average in that zone, red = less.')
+        title = f"🏀 Shot zones vs {esc(opp)}"
+    else:
+        pk = pbpmod.name_key(name)
+        sp = pbpmod.nfl_splits(team_games, tid, oid, pk, role)
+        tot = sum(v["n"] for v in sp.values())
+        if not tot:
+            return ""
+        unit = "Yds/carry" if role == "run" else "Yds/target" if role == "rec" else "Yds/att"
+        rows_ = []
+        for b, v in sp.items():
+            if not (v["n"] or v["on"]):
+                continue
+            mine = v["yds"] / v["n"] if v["n"] else None
+            oa = v["oyds"] / v["on"] if v["on"] else None
+            la = v["lyds"] / v["ln"] if v["ln"] else None
+            cls = "" if oa is None or la is None else ("pos" if oa > la * 1.08 else "neg" if oa < la * 0.92 else "")
+            rows_.append(f'<div class="pb-r"><span class="sg">{esc(b)}</span><span>{pct(v["n"], tot)}</span>'
+                         f'<span>{"—" if mine is None else f"{mine:.1f}"}</span>'
+                         f'<span class="{cls}">{"—" if oa is None else f"{oa:.1f}"}</span>'
+                         f'<span>{"—" if la is None else f"{la:.1f}"}</span></div>')
+        what = {"run": "carries", "rec": "targets", "pass": "pass attempts"}[role]
+        head = (f'<div class="pb-r head"><span>{"Run" if role == "run" else "Area"}</span><span>How often</span>'
+                f'<span>{unit}</span><span>{esc(opp)} allow</span><span>League</span></div>')
+        foot = (f'{tot} {what} over his team\'s last {n_me} games; {esc(opp)} allowed from its last {n_opp}. '
+                f'Green = {esc(opp)} gives up more than average there.')
+        title = f'🏈 {"Run direction" if role == "run" else "Targets by area" if role == "rec" else "Pass areas"} vs {esc(opp)}'
+    return (f'<div class="card"><div class="sub-h" style="margin-top:0">{title}</div><div class="ptab">{head}'
+            f'{"".join(rows_)}</div><div class="pt-note">{foot} From ESPN play-by-play.</div></div>')
+
+
+def movers_card(gid: str, mlabels: dict, names: dict | None = None) -> str:
+    """Biggest prop line moves in this game since the app first saw them."""
+    names = names or {}
+    mv = mvmod.biggest(lg.key, gid)
+    rows_ = []
+    for key, sm in mv[:8]:
+        if key.startswith("game|"):
+            continue
+        m, who = key.split("|", 1)
+        who_txt = names.get(who) or (who[3:] if who.startswith("id:") else who.title())
+        rows_.append(f'<div class="mv-r"><span>{esc(who_txt)}</span><span>{esc(mlabels.get(m, m))}</span>'
+                     f'<span>{sm["open"]:g} → {sm["now"]:g}</span><span class="{"pos" if sm["delta"] > 0 else "neg"}">'
+                     f'{"▲" if sm["delta"] > 0 else "▼"} {abs(sm["delta"]):g}{" 🔥" if sm["steam"] else ""}</span></div>')
+    if not rows_:
+        return ""
+    return (f'<div class="card"><div class="sub-h" style="margin-top:0">📈 Biggest line moves</div>'
+            f'<div class="ptab"><div class="mv-r head"><span>Player</span><span>Market</span><span>Open → now</span>'
+            f'<span>Move</span></div>{"".join(rows_)}</div><div class="pt-note">🔥 = a big move (steam): books '
+            f'adjusting to sharp money or news. Tracked from the first time this game was opened.</div></div>')
 
 
 @st.dialog("Player profile", width="large")
@@ -1698,6 +1898,11 @@ def player_dialog(pid: str, gid: str, m0: str, ctx: dict) -> None:
         H(report.report(SPORT_NAME.get(sport, sport), row, m, mlabels[m], kind, info,
                         report.confidence(row, m, info), verdict_html(info["verdict"]), alt_drawer(info, mlabels[m]),
                         news_html(newsmod.for_player(arts, pid, name))))
+        H(movement_card(gid, pid, name, m, mlabels[m], game_book(g)[1]))
+        try:
+            H(pbp_card(g, pid, name, team, m))
+        except Exception:
+            pass
     elif not logs:
         empty_card("No game log on ESPN for this player yet.")
 
@@ -1747,9 +1952,7 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
                        slate["base"], slate["b2b"], inj)
     all_players = df[["Id", "Player", "Team"]].to_dict("records") if not df.empty else []
     with st.spinner("Checking sportsbook lines and news…"):
-        book = {**cached_lines(lg.key, bucket(5)), **cached_odds_api(lg.key, g["home"]["name"], g["away"]["name"],
-                                                                      bucket(30)),
-                **cached_espn_props(lg.key, gid, bucket(5))}
+        book, books = game_book(g)
         arts = cached_news(lg.key, (g["away"]["id"], g["home"]["id"]), bucket(5))
     markets = propmod.MARKETS[kind]
     mlabels = dict(markets)
@@ -1789,6 +1992,7 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
     recs = df.to_dict("records")
     for r in recs:
         r["_info"] = prop_line_info(r, m, mlabels[m], kind, linesmod.lookup(book, r["Id"], r["Player"], m), tier)
+        r["_move"] = prop_move(gid, r["Id"], r["Player"], m)
         r["_e"] = abs(r[f"P_{m}"] - r["_info"]["line"])
     # BET cards first, then posted lines, then biggest edges
     box = grade.box_stats(lg, gid) if g["state"] == "post" else {}
@@ -1812,14 +2016,20 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
     order = list(by_id) + [i for i in names if i not in by_id]
     pid = st.selectbox("Player report", order, key=f"rep_{sport}_{gid}", label_visibility="collapsed",
                        format_func=lambda i: f"📋  {names.get(i, i)}")
-    if pid not in by_id:
-        empty_card(f"No {mlabels[m]} line for {names.get(pid, 'this player')}.",
-                   "Pick another player or switch markets.")
-        return
+    if pid not in by_id:  # e.g. switched market: the picked player has no line here -> show this market's top pick
+        note(f"No {mlabels[m]} line for {names.get(pid, 'that player')} — showing the top {mlabels[m]} pick.")
+        pid = next(iter(by_id))
     r = by_id[pid]
     H(report.report(SPORT_NAME.get(sport, sport), r, m, mlabels[m], kind, r["_info"], r["_conf"],
                     verdict_html(r["_info"]["verdict"]), alt_drawer(r["_info"], mlabels[m]),
                     news_html(newsmod.for_player(arts, r["Id"], r["Player"]))))
+    H(movement_card(gid, r["Id"], r["Player"], m, mlabels[m], books))
+    try:
+        H(pbp_card(g, r["Id"], r["Player"], r["Team"], m))
+    except Exception as e:
+        NOTES["pbp"] = f"Play-by-play splits unavailable ({type(e).__name__})."
+    H(movers_card(gid, mlabels, {**{f"id:{x['Id']}": x["Player"] for x in all_players},
+                                 **{norm_name(x["Player"]): x["Player"] for x in all_players}}))
 
 
 def render_injuries(games: list[dict], inj: list[dict]) -> None:

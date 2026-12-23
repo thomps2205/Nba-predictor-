@@ -132,7 +132,7 @@ def player_streaks(lg, game: dict, inj_all: list[dict]) -> list[dict]:
                     out.append(_norm({**s, "kind": "player", "m": m, "label": label, "name": a["name"], "id": a["id"],
                             "team": team["abbr"], "opp": opp["abbr"], "home": side == "home", "gid": game["id"],
                             "headshot": a.get("headshot") or "", "logo": team.get("logo", ""),
-                            "status": status if cls not in ("", "ACTIVE") else "", "last": vals[:10], "vals": vals,
+                            "status": status if cls not in ("", "ACTIVE") else "", "last": vals[:10], "vals": vals, "sk": kind,
                             "opps": [r.get("opp", "") for r in logs[:10]],
                             "dates": [f'{r["date"].month}/{r["date"].day}' for r in logs[:10]]}))
     return out
@@ -226,8 +226,13 @@ def leg_prob(r: dict, proj: float | None) -> float:
     mean = sum(vals) / len(vals) if vals else proj
     sd = math.sqrt(sum((v - mean) ** 2 for v in vals) / max(len(vals) - 1, 1)) if len(vals) > 1 else 0.0
     sd = max(sd, 0.15 * max(proj, 1e-9), 0.8)
-    z = (t - 0.5 - proj) / sd  # integer stats: clearing t means beating t - 0.5
-    p_model = 1 - 0.5 * (1 + math.erf(z / math.sqrt(2)))
+    if r.get("sk"):  # 10,000 simulated games (engine.sim) centred on tonight's projection
+        from . import sim
+
+        p_model = sim.p_at_least(r["sk"], r["m"], proj, vals, t)
+    else:
+        z = (t - 0.5 - proj) / sd  # integer stats: clearing t means beating t - 0.5
+        p_model = 1 - 0.5 * (1 + math.erf(z / math.sqrt(2)))
     return min(0.97, 0.5 * p_hist + 0.5 * p_model)
 
 

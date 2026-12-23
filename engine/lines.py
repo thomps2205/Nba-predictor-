@@ -209,6 +209,9 @@ ODDS_MARKETS = {
 TTL_ODDS_API = 30 * 60  # free tier = 500 requests / month: cache hard
 
 
+BOOKS_KEY = "__books__"
+
+
 def odds_api_props(lg: League, home_name: str, away_name: str, game_date, api_key: str) -> dict:
     """{(normalized name, market): (consensus line, "Sportsbooks", over_american, under_american)}."""
     sport = ODDS_SPORT.get(lg.key)
@@ -231,7 +234,9 @@ def odds_api_props(lg: League, home_name: str, away_name: str, game_date, api_ke
         NOTES["oddsapi"] = f"The Odds API unavailable ({type(e).__name__})."
         return {}
     pts: dict = {}
+    books: dict = {}
     for bk in raw.get("bookmakers", []) or []:
+        title = bk.get("title") or bk.get("key") or "Book"
         for mk in bk.get("markets", []) or []:
             m = ODDS_MARKETS[lg.kind].get(mk.get("key"))
             if not m:
@@ -242,10 +247,15 @@ def odds_api_props(lg: League, home_name: str, away_name: str, game_date, api_ke
                     continue
                 d = pts.setdefault((norm_name(name), m), {})
                 d.setdefault(float(line), {}).setdefault(side, oc.get("price"))
+                b = books.setdefault((norm_name(name), m), {}).setdefault(title, {"line": float(line)})
+                if b["line"] == float(line):
+                    b[side] = num(oc.get("price"), default=None)
+
     out = {}
     for key, by_line in pts.items():
         line = max(by_line, key=lambda ln: len(by_line[ln]))  # most-quoted line = consensus
         prices = by_line[line]
         out[key] = (line, "Sportsbooks", num(prices.get("over"), default=None) if prices.get("over") is not None
                     else None, num(prices.get("under"), default=None) if prices.get("under") is not None else None)
+    out[BOOKS_KEY] = books  # per-sportsbook lines (popped off by the caller before lookups)
     return out

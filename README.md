@@ -178,6 +178,21 @@ streamlit run app.py
     62–85% model probability (higher means the price is too short) and a ≥ 60% last-10 hit rate.
   * Props without a PrizePicks / Underdog line use an estimated line (last-10 average), marked "est. line".
 * **Injuries** (NBA, NFL, NHL) shows ESPN's report for every team on the slate.
+* **🎲 10,000-game simulation** (`engine/sim.py`): every player-prop hit chance now comes from 10,000 simulated games, not a bell-curve formula.
+  * **How each game is simulated:** each sim draws the player's role for the night, including a chance of a blowout that cuts his minutes. It then draws his opportunity spread from his own recent games, shrunk toward league norms for small samples, and finally the stat itself. Counts come out as whole numbers. Yards are zero-inflated, since some games he barely touches the ball.
+  * **Where it applies:** BET/PASS decisions, alt-line ladders, parlays and the streak builder all use it.
+  * **On the report:** each player report shows a histogram of the 10,000 sims with the line marked, the over/under split, the median and the 80% range.
+  * **Consistency:** draws are seeded from the inputs, so the same player and line always give the same answer.
+* **📈 Line movement** (`engine/movement.py`): every pre-game load saves each game line (spread, total, moneyline) and prop line with a timestamp.
+  * **Player reports:** where the line opened and where it is now, when it last moved, and a timeline.
+  * **Pick list and matchup cards:** a ▲/▼ chip on picks and spread or total moves on matchup cards. Big moves (steam) get 🔥.
+  * **Props tab:** a "Biggest line moves" card.
+  * **Book comparison:** with an ODDS_API_KEY, every sportsbook's current line sits side by side, with the lowest (best Over) and highest (best Under) flagged so stale lines stand out.
+  * **History starts when a game is first opened**, and it can reset on redeploy.
+* **🏀🏈 Play-by-play splits** (`engine/pbp.py`, from ESPN game summaries):
+  * **NBA (points and PRA reports):** the player's shot diet and FG% by zone (at the rim, paint, mid-range, three) next to what tonight's opponent allows in each zone and the league mark.
+  * **NFL:** run direction (outside, inside, up the middle) with yards per carry for rushers, targets by depth and side for receivers, and pass areas for QBs, each against what the defense allows.
+  * **Data and caching:** uses each team's last 8 games. Each game summary is cached for 30 days.
 * **🎯 Bankroll Challenge** (in the sport menu): a "$50 to $10k in N bets" rollover challenge, tracked honestly.
   * **Setup:** a name, a starting bankroll, a target, the number of bets/days and a rollover %. The math card shows the growth needed, the odds every bet needs, a bet-by-bet ladder, and the real chance of winning them all. At fair odds that chance is always about start ÷ target, and it is lower once the sportsbook's margin is included.
   * **Each day:** turn on the scan. It searches today's whole board (game lines, player props and UFC fights across every sport) for the most likely single or 2-leg parlay that pays at least the odds this step needs. It shows a best pick and two alternatives, each with its hit %, the hit % the price implies, the payout and a +EV/−EV tag.
@@ -247,6 +262,9 @@ engine/teams.py   team ratings + per-sport game models (and optional nba_api rat
 engine/props.py   player prop models
 engine/ufc.py     fight cards, fighter profiles, win-probability and method model, moneyline fallback
 engine/ufc_props.py  round moneylines, method props, implied-market BET/PASS
+engine/sim.py     10,000-game Monte Carlo prop simulation
+engine/movement.py line-movement history (game + prop lines, per sportsbook)
+engine/pbp.py     ESPN play-by-play splits (NBA shot zones, NFL run/pass areas)
 engine/ui.py      CSS + HTML helpers
 ```
 

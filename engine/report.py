@@ -117,6 +117,18 @@ display:flex;align-items:center;justify-content:center;color:var(--muted);font-s
 .resrow .rn small{display:block;color:var(--muted);font-size:.72rem;margin-top:2px}
 .resrow .ra{font-weight:800;font-size:1rem;min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
 .pklist{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-bottom:12px}
+.sim{margin:12px 16px 4px;background:var(--card2);border-radius:12px;padding:9px 10px 8px}
+.sim-h{display:flex;justify-content:space-between;gap:8px;font-size:.66rem;color:var(--muted);text-transform:uppercase;
+letter-spacing:.04em}
+.sim-h .pos{color:var(--green)}.sim-h .neg{color:var(--red)}
+.sim-plot{position:relative;display:flex;align-items:flex-end;gap:2px;height:64px;margin-top:8px}
+.sim-plot i{flex:1;display:block;border-radius:2px 2px 0 0;background:var(--green);opacity:.85}
+.sim-plot i.u{background:var(--red);opacity:.7}
+.sim-line{position:absolute;top:-4px;bottom:0;border-left:1.5px dashed rgba(255,255,255,.7)}
+.sim-axis{display:flex;justify-content:space-between;font-size:.58rem;color:var(--muted);margin-top:2px}
+.sim-foot{font-size:.62rem;color:var(--muted);margin-top:5px;line-height:1.35}
+.mvchip{font-size:.6rem;font-weight:800;padding:1px 5px;border-radius:5px;margin-left:4px;white-space:nowrap}
+.mvchip.up{background:var(--green-bg);color:var(--green)}.mvchip.dn{background:var(--red-bg);color:var(--red)}
 </style>
 """
 
@@ -164,6 +176,11 @@ def pick_row(r: dict, m: str, label: str, info: dict, conf: int) -> str:
     cls, ic = {"BET": ("bet", "🟢"), "NO LINE": ("noline", "⚪")}.get(vb, ("pass", "🟡"))
     pill = f'<span class="vpill {cls} sm">{ic} {vb}</span>'
     res = _result_chip(r)
+    mv = r.get("_move")
+    if mv and mv.get("delta"):
+        up = mv["delta"] > 0
+        res += (f'<span class="mvchip {"up" if up else "dn"}">{"▲" if up else "▼"}{abs(mv["delta"]):g}'
+                f'{"🔥" if mv.get("steam") else ""}</span>')
     return (f'<div class="pk">{_shot(r["Headshot"], r["Player"], "shot")}<div class="mid">'
             f'<div class="nm">{esc(r["Player"])}</div><div class="rec"><b class="{"pos" if over else "neg"}">{side}</b> '
             f'{line:g} {esc(label)} {pill} {res}</div></div>'
@@ -182,6 +199,42 @@ def _result_chip(r: dict) -> str:
 
 def _fmt(v: float, small: bool) -> str:
     return f"{v:.2f}" if small else f"{v:.1f}"
+
+
+def sim_block(kind: str, m: str, proj: float, hist: list[float], line: float, small: bool = False) -> str:
+    """10,000 simulated games: histogram with the line marked, over/under split, median and 80% range."""
+    try:
+        from . import sim
+
+        sm = sim.samples(kind, m, proj, hist)
+    except Exception:
+        return ""
+    if not len(sm):
+        return ""
+    lo, hi = float(np.percentile(sm, 1)), float(np.percentile(sm, 99))
+    counts = kind != "football" or m == "RECS"
+    if counts:
+        edges = np.arange(np.floor(lo), np.ceil(hi) + 2) - 0.5
+        if len(edges) > 26:
+            edges = np.linspace(lo, hi, 25)
+    else:
+        edges = np.linspace(lo, hi, 25)
+    hst, _ = np.histogram(sm, bins=edges)
+    top = hst.max() or 1
+    bars = "".join(
+        f'<i class="{"o" if (edges[i] + edges[i + 1]) / 2 > line else "u"}" style="height:{max(2, 100 * c / top):.0f}%" '
+        f'title="{(edges[i] + edges[i + 1]) / 2:.0f}: {c / len(sm) * 100:.1f}%"></i>' for i, c in enumerate(hst))
+    pos = 100 * (line - edges[0]) / max(edges[-1] - edges[0], 1e-9)
+    over = float((sm > line).mean())
+    med, p10, p90 = float(np.median(sm)), float(np.percentile(sm, 10)), float(np.percentile(sm, 90))
+    f = (lambda v: f"{v:.1f}") if small else (lambda v: f"{v:.0f}")
+    return (f'<div class="sim"><div class="sim-h"><span>🎲 {len(sm):,} simulated games</span>'
+            f'<span><b class="pos">{over * 100:.0f}% over</b> · <b class="neg">{(1 - over) * 100:.0f}% under</b> {line:g}</span></div>'
+            f'<div class="sim-plot">{bars}<div class="sim-line" style="left:{min(100, max(0, pos)):.1f}%"></div></div>'
+            f'<div class="sim-axis"><span>{f(edges[0] + 0.5 if counts else edges[0])}</span><span>{f(edges[-1] - 0.5 if counts else edges[-1])}</span></div>'
+            f'<div class="sim-foot">Median {f(med)} · 80% of sims between {f(p10)} and {f(p90)} · each sim draws his '
+            f'role for the night (incl. blowout risk) and the stat from it, centred on the {f(proj) if not small else f"{proj:.2f}"} '
+            f'projection</div></div>')
 
 
 def report(sport_label: str, r: dict, m: str, label: str, kind: str, info: dict, conf: int,
@@ -235,7 +288,7 @@ def report(sport_label: str, r: dict, m: str, label: str, kind: str, info: dict,
                 f'<div class="bars-lab">{lab}</div></div>')
     else:
         bars = '<div class="bars"><div class="empty">No game log yet this season.</div></div>'
-    head += bars + "</div>"
+    head += bars + sim_block(kind, m, proj, hist, line, small) + "</div>"
 
     # --- splits vs line
     if spl:

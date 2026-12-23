@@ -62,7 +62,20 @@ def _poisson_cdf(k: int, lam: float) -> float:
 
 
 def prop_p_over(kind: str, m: str, proj: float, hist: list[float], line: float) -> float:
-    """P(stat > line): Poisson for count markets, normal (sd from the last 10, floored) otherwise."""
+    """P(stat > line) from 10,000 simulated games (engine.sim): role / blowout risk, opportunity spread from the
+    player's own games, count noise. Falls back to the closed-form estimate if the simulation can't run."""
+    try:
+        from . import sim
+
+        if kind in ("basketball", "football", "hockey"):
+            return min(0.995, max(0.005, sim.p_over(kind, m, proj, hist, line)))
+    except Exception:
+        pass
+    return prop_p_over_closed(kind, m, proj, hist, line)
+
+
+def prop_p_over_closed(kind: str, m: str, proj: float, hist: list[float], line: float) -> float:
+    """Closed-form P(stat > line): Poisson for count markets, normal (sd from the last 10, floored) otherwise."""
     if (kind, m) in COUNT_MARKETS:
         return 1 - _poisson_cdf(int(math.floor(line)), max(proj, 0.01))
     sd = max(float(np.std(hist)) if len(hist) >= 4 else 0.0, PROP_SD_FLOOR.get(m, 0.25 * max(proj, 1)),
