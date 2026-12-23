@@ -791,22 +791,38 @@ def pp_loader(lg_: League) -> None:
         st.markdown(f"PrizePicks blocks requests from servers, so load the board from your phone: open "
                     f"[this link]({url}) in your browser, then **select all → copy** and paste it below "
                     f"(or save the page and upload the file). Lines stay loaded for 12 hours.")
-        txt = st.text_area("PrizePicks JSON", key=f"pp_paste_{lg_.key}", height=90,
-                           label_visibility="collapsed", placeholder='{"data": [...], "included": [...]}')
-        up = st.file_uploader("…or upload the saved page", type=["json", "txt"], key=f"pp_file_{lg_.key}")
-        raw = (up.getvalue().decode("utf-8", "ignore") if up is not None else (txt or "")).strip()
-        if raw and st.button("Load lines", key=f"pp_load_{lg_.key}", width="stretch"):
+        key = f"pp_paste_{lg_.key}"
+
+        def _load(text: str) -> None:
+            text = (text or "").strip()
+            if not text:
+                st.session_state["pp_msg"] = ("warn", "Paste the PrizePicks page first.")
+                return
             try:
-                n = linesmod.save_manual_pp(lg_, raw)
+                n = linesmod.save_manual_pp(lg_, text)
             except Exception as e:
-                st.error(f"That doesn't look like the PrizePicks JSON ({type(e).__name__}). Copy the whole page.")
+                st.session_state["pp_msg"] = ("err", f"That doesn't look like the whole PrizePicks page "
+                                                     f"({type(e).__name__}) — copy everything, start to end.")
+                return
+            if n:
+                cached_lines.clear()
+                st.session_state["pp_msg"] = ("ok", f"Loaded {n} PrizePicks lines.")
             else:
-                if n:
-                    cached_lines.clear()
-                    st.toast(f"Loaded {n} PrizePicks lines.")
-                    st.rerun()
-                else:
-                    st.warning(f"No {lg_.label} lines matched in that board — check the league in the link.")
+                st.session_state["pp_msg"] = ("warn", f"No {lg_.label} lines matched in that board.")
+
+        # loads by itself as soon as you tap outside the box (no Ctrl+Enter needed on a phone)
+        st.text_area("PrizePicks JSON", key=key, height=90, label_visibility="collapsed",
+                     placeholder="Paste here, then tap anywhere outside the box",
+                     on_change=lambda: _load(st.session_state.get(key, "")))
+        up = st.file_uploader("…or upload the saved page", type=["json", "txt"], key=f"pp_file_{lg_.key}")
+        if up is not None and st.session_state.get("pp_file_done") != up.file_id:
+            st.session_state["pp_file_done"] = up.file_id
+            _load(up.getvalue().decode("utf-8", "ignore"))
+        if st.button("Load lines", key=f"pp_load_{lg_.key}", width="stretch", type="primary"):
+            _load(st.session_state.get(key, ""))
+        msg = st.session_state.pop("pp_msg", None)
+        if msg:
+            {"ok": st.success, "warn": st.warning, "err": st.error}[msg[0]](msg[1])
 
 
 def prop_edge(r: dict, m: str, book: tuple | None) -> float:
