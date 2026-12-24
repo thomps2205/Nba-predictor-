@@ -19,6 +19,8 @@ import numpy as np
 
 N_SIMS = 10_000
 BLOWOUT_P = {"basketball": 0.08, "football": 0.05, "hockey": 0.0}   # chance a game script cuts his role
+# "basketball_p" = a 1st-quarter / 1st-half stat: no blowout cut (blowouts happen in the 2nd half); the spread
+# comes from his own period history (small, right-skewed counts -> negative binomial)
 BLOWOUT_CUT = {"basketball": 0.72, "football": 0.80, "hockey": 1.0}
 # league-typical coefficient of variation of the opportunity factor, per market (prior for small samples)
 CV_PRIOR = {
@@ -37,7 +39,7 @@ def _seed(*parts) -> int:
 
 def _cv(kind: str, m: str, mean_h: float, var_h: float, n: int, counts: bool) -> float:
     """Opportunity CV from history (variance beyond pure count noise), shrunk to the league prior."""
-    prior = CV_PRIOR.get((kind, m), 0.35)
+    prior = CV_PRIOR.get((kind, m), CV_PRIOR.get(("basketball", m), 0.35) * (1.25 if kind == "basketball_p" else 1.0))
     if n < 2 or mean_h <= 0:
         return prior
     excess = max(0.0, var_h - (mean_h if counts else 0.0))
@@ -56,6 +58,8 @@ def _samples(kind: str, m: str, proj: float, hist: tuple, n: int = N_SIMS) -> np
     counts = (kind, m) not in YARD_MARKETS
     # role factor: blowout / game-script cuts, normalised so the mean stays at the projection
     bp, cut = BLOWOUT_P.get(kind, 0.0), BLOWOUT_CUT.get(kind, 1.0)
+    if kind == "basketball_p":
+        bp = 0.0
     role = np.where(rng.random(n) < bp, cut, 1.0)
     role = role / role.mean()
     if (kind, m) in YARD_MARKETS:

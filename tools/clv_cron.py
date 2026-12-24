@@ -18,7 +18,7 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 os.environ.setdefault("NBA_PREDICTOR_CACHE", "/tmp/sharpboard-cache")
 
-from engine import espn, feedback, grade, lines, store  # noqa: E402
+from engine import espn, feedback, grade, lines, periods, store  # noqa: E402
 
 WINDOW_BEFORE = 25 * 60   # start saving closes this long before tip-off
 WINDOW_AFTER = 2 * 60     # and keep the last pre-tip one
@@ -40,7 +40,7 @@ def snapshot(rows: list[dict]) -> int:
             except Exception as e:
                 print(f"  props unavailable for {key}: {e}")
                 books[key] = {}
-        b = books[key].get((f"id:{r['pid']}", r["m"]))
+        b = books[key].get((f"id:{r['pid']}", r.get("mk") or r["m"]))  # 1Q legs use market "PTS@1Q" etc.
         if not b:
             continue
         r["close"] = {"ts": int(now), "line": b[0], "over": b[2] if len(b) > 2 else None,
@@ -67,7 +67,8 @@ def main() -> None:
             feedback.save(rows)
         print(f"snapshot: saved closing lines for {n} picks")
     if a.grade or both:
-        n = feedback.grade_pending(espn.LEAGUES, grade.box_stats, grade.actual_value)
+        n = feedback.grade_pending(espn.LEAGUES, grade.box_stats, grade.actual_value,
+                                   period_box=periods.period_box, period_actual=periods.actual)
         print(f"grade: graded {n} legs")
 
 

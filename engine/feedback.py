@@ -130,8 +130,9 @@ def remove(idx: int) -> None:
 # --------------------------------------------------------------------------
 # Auto-grading from ESPN box scores
 # --------------------------------------------------------------------------
-def grade_pending(leagues: dict, box_stats, actual_value) -> int:
-    """Grade every tracked leg whose game has a final box score. Returns how many were graded now."""
+def grade_pending(leagues: dict, box_stats, actual_value, period_box=None, period_actual=None) -> int:
+    """Grade every tracked leg whose game has a final box score. 1Q / 1H legs (leg["period"]) are graded only
+    from that period's stats (engine.periods play-by-play box), never the full game. Returns how many."""
     rows = load()
     n = 0
     for r in rows:
@@ -144,7 +145,18 @@ def grade_pending(leagues: dict, box_stats, actual_value) -> int:
             box = {}
         if not box or not box.get("_final"):
             continue  # only grade finished games
-        val = actual_value(lg.kind, r["m"], box.get(str(r["pid"])))
+        if r.get("period"):
+            if not (period_box and period_actual):
+                continue
+            try:
+                pb = period_box(lg, r["gid"])
+            except Exception:
+                continue
+            if not pb.get("final"):
+                continue
+            val = period_actual(pb, r["pid"], r["period"], r["m"])
+        else:
+            val = actual_value(lg.kind, r["m"], box.get(str(r["pid"])))
         if val is None:
             r["result"] = "void"  # didn't play
         else:

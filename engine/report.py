@@ -130,7 +130,9 @@ letter-spacing:.04em}
 .pk .nm small{color:var(--muted);font-weight:600;font-size:.66rem;margin-left:6px}
 .pk .rec .pj{color:var(--muted);font-weight:600}
 .pk .rec2{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:3px}
-.pk .rec2 .mkchip{font-size:.6rem;font-weight:900;padding:1px 6px;border-radius:5px;background:#1e3a8a;color:#bfdbfe;
+.pk .rec2 .perpill{font-size:.58rem;font-weight:900;padding:1px 5px;border-radius:5px;background:#f59e0b;color:#111;
+margin-right:6px;vertical-align:middle}
+.mkchip{font-size:.6rem;font-weight:900;padding:1px 6px;border-radius:5px;background:#1e3a8a;color:#bfdbfe;
 white-space:nowrap}
 .mkchip.both{background:linear-gradient(90deg,#7c3aed,#16a34a);color:#fff}
 .srcchip{margin-left:0}
@@ -221,10 +223,12 @@ def pick_row(r: dict, m: str, label: str, info: dict, conf: int) -> str:
     if g and r.get("_all"):
         game = f' · {g["away"]["abbr"]}@{g["home"]["abbr"]}'
     ctx = info.get("ctx", "")
-    if ev is not None and ev > 0.08 and info.get("posted"):
+    if ev is not None and ev > 0.08 and info.get("posted") and vb == "BET":
         ctx = (ctx + " · " if ctx else "") + "📰 Check late news"
+    per = info.get("period") or ""
+    per_pill = f'<span class="perpill">{esc(per)}</span>' if per else ""
     return (f'<div class="pk">{_shot(r["Headshot"], r["Player"], "shot")}<div class="mid">'
-            f'<div class="nm">{esc(r["Player"])}<small>{esc(r.get("Team", ""))}{esc(game)}</small></div>'
+            f'<div class="nm">{per_pill}{esc(r["Player"])}<small>{esc(r.get("Team", ""))}{esc(game)}</small></div>'
             f'<div class="rec"><b class="{"pos" if over else "neg"}">{side}</b> {line:g} {esc(label)} · '
             f'<span class="pj">Proj {proj:.1f}</span></div>'
             f'<div class="rec2">{pill}<span class="srcchip {"pp" if pp else "bk" if info.get("posted") else "est"}">'

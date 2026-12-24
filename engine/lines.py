@@ -40,6 +40,13 @@ def _prizepicks(lg: League) -> dict[tuple[str, str], float]:
         return manual_pp(lg)
     try:
         ids = list(PP_LEAGUE_IDS.get(lg.key, []))
+        if lg.key == "NBA":  # 1st-quarter / 1st-half boards: discover their ids (NBA1Q, NBA1H) when /leagues answers
+            try:
+                lgs = disk_cached("pp_leagues", 24 * 3600, lambda: http_json(PP_LEAGUES, headers=PP_HEADERS, retries=1))
+                ids += [str(d.get("id")) for d in lgs.get("data", []) or []
+                        if str((d.get("attributes") or {}).get("name", "")).upper() in ("NBA1Q", "NBA1H")]
+            except Exception:
+                pass
         if not ids:  # other boards: look the league id up
             leagues = disk_cached("pp_leagues", 24 * 3600, lambda: http_json(PP_LEAGUES, headers=PP_HEADERS, retries=1))
             ids = [str(d.get("id")) for d in leagues.get("data", []) or []
@@ -49,7 +56,7 @@ def _prizepicks(lg: League) -> dict[tuple[str, str], float]:
             raw = disk_cached(f"pp_proj|{lid}", TTL_LINES, lambda lid=lid: http_json(
                 PP_PROJECTIONS, {"league_id": lid, "per_page": "250", "single_stat": "true"},
                 headers=PP_HEADERS, retries=1))
-            for k, v in parse_pp(raw, lg.kind).items():
+            for k, v in parse_pp(raw, lg.kind, BOARD_NAMES.get(lg.key)).items():
                 out.setdefault(k, v)
         return out
     except Exception as e:
@@ -63,10 +70,30 @@ def _prizepicks(lg: League) -> dict[tuple[str, str], float]:
         return {}
 
 
-def parse_pp(raw: dict, kind: str) -> dict[tuple[str, str], float]:
-    """{(normalized name, market): line} from a PrizePicks /projections JSON payload (standard lines only)."""
-    players = {str(i.get("id")): (i.get("attributes") or {}) for i in raw.get("included", []) or []
-               if i.get("type") in ("new_player", "player")}
+def _pp_period(league_name: str, stat_type: str) -> tuple[str | None, str]:
+    """('' = full game | '1Q' | '1H' | None = a period we don't model), and the stat name without its prefix."""
+    ln, st = (league_name or "").upper().replace(" ", ""), (stat_type or "").strip()
+    low = st.lower()
+    for tag in ("1q", "1h"):
+        if low.startswith(tag + " ") or low.startswith(tag + "-"):
+            return tag.upper(), st[3:].strip()
+    if ln.endswith("1Q"):
+        return "1Q", st
+    if ln.endswith("1H"):
+        return "1H", st
+    if ln[-2:] in ("2H", "2Q", "3Q", "4Q") or low[:2] in ("2h", "2q", "3q", "4q"):
+        return None, st
+    return "", st
+
+
+def parse_pp(raw: dict, kind: str, boards: set[str] | None = None) -> dict[tuple[str, str], float]:
+    """{(normalized name, market): line} from a PrizePicks /projections JSON payload, standard lines only
+    (goblins / demons change the payout, so they're dropped). 1st-quarter / 1st-half boards (NBA1Q, NBA1H, or
+    a "1Q Points" style stat) come back as market "PTS@1Q" / "PTS@1H". `boards` limits which leagues count
+    (e.g. {"NBA"} also accepts NBA1Q / NBA1H); payloads without league info are accepted as they are."""
+    inc = raw.get("included", []) or []
+    players = {str(i.get("id")): (i.get("attributes") or {}) for i in inc if i.get("type") in ("new_player", "player")}
+    leagues = {str(i.get("id")): str((i.get("attributes") or {}).get("name", "")) for i in inc if i.get("type") == "league"}
     out: dict[tuple[str, str], float] = {}
     for d in raw.get("data", []) or []:
         if d.get("type") != "projection":
@@ -74,13 +101,26 @@ def parse_pp(raw: dict, kind: str) -> dict[tuple[str, str], float]:
         at = d.get("attributes") or {}
         if at.get("odds_type", "standard") not in ("standard", None):  # skip goblin/demon alt lines
             continue
-        rel = ((d.get("relationships") or {}).get("new_player") or {}).get("data") or {}
+        rels = d.get("relationships") or {}
+        rel = (rels.get("new_player") or {}).get("data") or {}
         pl = players.get(str(rel.get("id")), {})
+        lid = str(((rels.get("league") or {}).get("data") or {}).get("id", ""))
+        lname = leagues.get(lid, "") or str(pl.get("league", ""))
+        if boards and lname:
+            base = lname.upper().replace(" ", "")
+            for tag in ("1Q", "1H", "2H", "2Q", "3Q", "4Q"):
+                if base.endswith(tag):
+                    base = base[: -len(tag)]
+            if base not in boards:
+                continue
+        period, stat = _pp_period(lname, str(at.get("stat_type", "")))
+        if period is None:
+            continue
         name = pl.get("display_name") or pl.get("name") or ""
-        m = STAT_MAP.get(kind, {}).get(str(at.get("stat_type", "")).lower().strip())
+        m = STAT_MAP.get(kind, {}).get(stat.lower().strip())
         line = num(at.get("line_score"), default=float("nan"))
         if name and m and line == line:
-            out.setdefault((norm_name(name), m), line)
+            out.setdefault((norm_name(name), f"{m}@{period}" if period else m), line)
     return out
 
 
@@ -92,7 +132,7 @@ def save_manual_pp(lg: League, text: str) -> int:
     import json as _json
 
     raw = _json.loads(text)
-    lines = parse_pp(raw, lg.kind)
+    lines = parse_pp(raw, lg.kind, BOARD_NAMES.get(lg.key))
     if lines:
         from .common import cache_write
         cache_write(f"pp_manual|{lg.key}", {"lines": [[k[0], k[1], v] for k, v in lines.items()]})
@@ -156,7 +196,12 @@ CORE = "https://sports.core.api.espn.com/v2/sports"
 ESPN_PROP_MAP = {
     "basketball": {"points": "PTS", "total points": "PTS", "rebounds": "REB", "total rebounds": "REB",
                    "assists": "AST", "total assists": "AST", "points + rebounds + assists": "PRA",
-                   "points, rebounds & assists": "PRA", "pts + reb + ast": "PRA", "total points, rebounds & assists": "PRA"},
+                   "points, rebounds & assists": "PRA", "pts + reb + ast": "PRA", "total points, rebounds & assists": "PRA",
+                   "total points, rebounds, and assists": "PRA", "total points, rebounds and assists": "PRA",
+                   # 1st-quarter milestones ("5+ points in the 1st quarter"): one-sided, priced on the Yes
+                   "points milestones - 1st quarter": "PTS@1Q", "rebounds milestones - 1st quarter": "REB@1Q",
+                   "assists milestones - 1st quarter": "AST@1Q",
+                   "points + assists + rebounds milestones - 1st quarter": "PRA@1Q"},
     "football": {"passing yards": "PASS", "total passing yards": "PASS", "rushing yards": "RUSH",
                  "total rushing yards": "RUSH", "receiving yards": "REC", "total receiving yards": "REC",
                  "receptions": "RECS", "total receptions": "RECS"},
@@ -229,6 +274,16 @@ def espn_props(lg: League, event_id: str) -> dict:
         under = _american(cur.get("under") or odds.get("under"))
         price = _american(odds.get("american"))  # ESPN lists the over item, then the under item, each with a price
         key = (f"id:{aid}", mk)
+        if "@" in mk:  # milestone "N+": over N - 0.5, Yes price only; keep the threshold priced nearest even
+            yes = _american(odds.get("american"))
+            if yes is None:
+                continue
+            ln = line - 0.5
+            prev = out.get(key)
+            dist = abs(100 / (yes + 100) if yes > 0 else -yes / (-yes + 100)) - 0.5 if yes else 1
+            if prev is None or abs(dist) < prev[5]:
+                out[key] = (ln, "ESPN odds", yes, None, None, abs(dist))
+            continue
         prev = out.get(key)
         if prev is None:
             op = num(((it.get("open") or {}).get("target") or {}).get("value"), default=float("nan"))

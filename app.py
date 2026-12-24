@@ -39,6 +39,7 @@ import engine.feedback
 import engine.learner
 import engine.movement
 import engine.pbp
+import engine.periods
 import engine.sim
 import engine.decide
 import engine.report
@@ -46,7 +47,7 @@ import engine.grade
 import engine.ui
 
 _ENGINE = [engine.common, engine.sim, engine.decide, engine.espn, engine.teams, engine.props, engine.streaks, engine.lines, engine.news, engine.ufc,
-           engine.ufc_props, engine.parlays, engine.store, engine.challenge, engine.feedback, engine.learner, engine.movement, engine.pbp, engine.ui, engine.report, engine.grade]  # dependency order
+           engine.ufc_props, engine.parlays, engine.store, engine.challenge, engine.feedback, engine.learner, engine.movement, engine.pbp, engine.periods, engine.ui, engine.report, engine.grade]  # dependency order
 
 
 @st.cache_resource(show_spinner=False)
@@ -70,7 +71,7 @@ def _refresh_engine() -> None:
 
 _refresh_engine()
 
-from engine import decide, grade, report, espn, lines as linesmod, news as newsmod, parlays, props as propmod, teams, streaks as streakmod, store as storemod, challenge as chmod, feedback as fbmod, learner as lrn, movement as mvmod, pbp as pbpmod, sim as simmod, ufc, ufc_props  # noqa: E402
+from engine import decide, grade, report, espn, lines as linesmod, news as newsmod, parlays, props as propmod, teams, streaks as streakmod, store as storemod, challenge as chmod, feedback as fbmod, learner as lrn, movement as mvmod, pbp as pbpmod, periods as permod, sim as simmod, ufc, ufc_props  # noqa: E402
 from engine.common import ET, NOTES, cache_fresh, clear_disk_cache, fmt_spread, ml_to_prob, norm_name  # noqa: E402
 from engine.espn import LEAGUES, League  # noqa: E402
 from engine.ui import (CSS, H, avatar_html, edge_badge, empty_card, esc, ladder_html,  # noqa: E402
@@ -794,9 +795,12 @@ def pp_loader(lg_: League) -> None:
            if ids else "https://api.prizepicks.com/projections")
     with st.container():
         st.markdown(f"**📋 PrizePicks board{f' · {len(have)} lines loaded' if have else ''}**")
+        all_url = "https://api.prizepicks.com/projections?per_page=1000&single_stat=true"
         st.markdown(f"PrizePicks blocks requests from servers, so load the board from your phone: open "
-                    f"[this link]({url}) in your browser, then **select all → copy** and paste it below "
-                    f"(or save the page and upload the file). Lines stay loaded for 12 hours.")
+                    f"[this link]({url}) in your browser"
+                    + (f" (or [every board]({all_url}) — includes the 1Q and 1H boards)" if lg_.key == "NBA" else "")
+                    + ", then **select all → copy** and paste it below (or save the page and upload the file). "
+                      "Lines stay loaded for 12 hours.")
         key = f"pp_paste_{lg_.key}"
 
         def _load(text: str) -> None:
@@ -1210,7 +1214,8 @@ def feedback_section(rows: list[dict], games_by_id: dict | None = None) -> None:
     H('<div class="sub-h">📈 Your results · tunes the builder</div>')
     if st.session_state.get("fb_graded_at") != bucket(10):
         st.session_state["fb_graded_at"] = bucket(10)
-        fbmod.grade_pending(LEAGUES, grade.box_stats, grade.actual_value)
+        fbmod.grade_pending(LEAGUES, grade.box_stats, grade.actual_value, period_box=permod.period_box,
+                            period_actual=permod.actual)
     if not st.session_state.get(f"fb_pfix_{lg.key}"):
         st.session_state[f"fb_pfix_{lg.key}"] = True
         with st.spinner("Checking tracked legs…"):
@@ -2016,9 +2021,13 @@ def track_pick_button(r: dict, m: str, label: str, g: dict) -> None:
     side = "over" if over else "under"
     line = float(info["line"])
     t = float(math.floor(line) + 1) if over else line
-    key = f"trk_{g['id']}_{r['Id']}_{m}"
-    if st.button(f"📌 Track this pick · {'Over' if over else 'Under'} {line:g} {label}", key=key, width="stretch"):
-        n = fbmod.add([{"sport": lg.key, "gid": g["id"], "pid": r["Id"], "name": r["Player"], "m": m, "label": label,
+    period = info.get("period") or ""
+    mk = f"{m}@{period}" if period else m
+    key = f"trk_{g['id']}_{r['Id']}_{mk}"
+    plabel = (f"{period} " if period else "") + label
+    if st.button(f"📌 Track this pick · {'Over' if over else 'Under'} {line:g} {plabel}", key=key, width="stretch"):
+        n = fbmod.add([{"sport": lg.key, "gid": g["id"], "pid": r["Id"], "name": r["Player"], "m": m, "label": plabel,
+                        "period": period, "mk": mk,
                         "side": side, "line": line, "t": t, "price": info.get("price_am"),
                         "p": round(info["p_cal"], 4) if info.get("p_cal") is not None else None,
                         "p_model": info.get("p_model"), "p_mkt": info.get("p_mkt"), "ev": info.get("ev"),
@@ -2035,7 +2044,8 @@ def _close_point(leg: dict) -> list | None:
     if c and c.get("line") is not None:
         return [c.get("ts", 0), c["line"], c.get("over"), c.get("under"), c.get("src", "")]
     hist = mvmod.load(leg["sport"], leg["gid"])
-    pts = hist.get(f"{leg['m']}|id:{leg['pid']}") or hist.get(f"{leg['m']}|{norm_name(leg['name'])}") or []
+    mk = leg.get("mk") or leg["m"]
+    pts = hist.get(f"{mk}|id:{leg['pid']}") or hist.get(f"{mk}|{norm_name(leg['name'])}") or []
     tip = leg.get("tip_ts")
     pre = [p_ for p_ in pts if tip is None or p_[0] <= tip]
     return pre[-1] if pre else None
@@ -2045,13 +2055,13 @@ def leg_clv(leg: dict) -> dict | None:
     """Closing-line value: the market's no-vig chance of the leg's side at the leg's own line, at the close vs
     when it was logged (probability points; + = you beat the close), plus the line move in your favour."""
     cp = _close_point(leg)
-    if not cp or cp[2] is None or cp[3] is None or leg.get("p_mkt") is None:
+    if not cp or cp[2] is None or leg.get("p_mkt") is None:
         return None
-    do, du = _am_to_dec(cp[2]), _am_to_dec(cp[3])
-    if not do or not du:
+    do, du = _am_to_dec(cp[2]), (_am_to_dec(cp[3]) if cp[3] is not None else None)
+    if not do:
         return None
-    q_over = (1 / do) / (1 / do + 1 / du)
-    kind = LEAGUES[leg["sport"]].kind
+    q_over = (1 / do) / (1 / do + 1 / du) if du else min(0.97, (1 / do) / MILESTONE_HOLD)  # one-sided milestone
+    kind = "basketball_p" if leg.get("period") else LEAGUES[leg["sport"]].kind
     try:
         p_over_at_mine = simmod.market_p_over(kind, leg["m"], [], float(cp[1]), q_over, float(leg["line"]))
     except Exception:
@@ -2142,30 +2152,106 @@ def market_vs_pp(r: dict, m: str, book: dict, dfs_line, be_pp: float) -> dict | 
             "edge": ev > 0, "agree": ev > 0 and p_model_side > be_pp}
 
 
-def build_recs(g: dict, df, book: dict, dfs: dict, m: str, label: str, tier: int, use_pp: bool) -> list[dict]:
+PERIOD_UI = {"FG": "Full", "1H": "1H", "1Q": "1Q"}
+
+
+def team_period_boxes(g: dict) -> dict:
+    """{team abbr: [period boxes of its last 10 games]} from ESPN play-by-play (cached 30 days per game)."""
+    out, jobs = {}, []
+    ids_by = {}
+    for side in ("home", "away"):
+        t = g[side]
+        try:
+            ids_by[t["abbr"]] = pbpmod.recent_event_ids(lg, t["id"], g["date"] or today_et, n=10)
+        except Exception:
+            ids_by[t["abbr"]] = []
+        jobs += [(f"pbox|{lg.key}|{e}", permod.TTL_FINAL, lambda e=e: permod.period_box(lg, e)) for e in ids_by[t["abbr"]]]
+    prefetch(jobs, "Loading 1Q / 1H play-by-play")
+    for abbr, ids in ids_by.items():
+        boxes = []
+        for e in ids:
+            try:
+                boxes.append(permod.period_box(lg, e))
+            except Exception:
+                continue
+        out[abbr] = boxes
+    return out
+
+
+def period_frame(g: dict, df, period: str, slate: dict):
+    """Full-game prop rows -> 1Q / 1H rows: projections from each player's own period share (shrunk to his
+    role), team minutes held to 60 / 120 and points to the team's projected period score; histories = his
+    period stats in recent games."""
+    tb = team_period_boxes(g)
+    idx = [0] if period == "1Q" else [0, 1]
+    seg = teams.period_projection(lg, slate["projections"][g["id"]], slate["profiles"].get(g["home"]["id"]),
+                                  slate["profiles"].get(g["away"]["id"]), idx)
+    score = {g["home"]["abbr"]: seg["pts_home"], g["away"]["abbr"]: seg["pts_away"]} if seg else {}
+    rows = df.to_dict("records")
+    pp = permod.project(rows, tb, period, score)
+    out = []
+    for r in rows:
+        q = pp.get(r["Id"])
+        if not q or q["n"] < 1:
+            continue
+        r2 = dict(r)
+        for mk in ("PTS", "REB", "AST", "PRA"):
+            h = q["hist"][mk]
+            r2[f"P_{mk}"], r2[f"V10_{mk}"] = q[mk], h
+            r2[f"V5_{mk}"] = h[:5]
+            r2[f"A5_{mk}"] = float(np.mean(h[:5])) if h else 0.0
+            r2[f"L_{mk}"] = max(0.5, round(q[mk] - 0.5) + 0.5)
+            r2[f"OF_{mk}"] = 1.0
+        r2["SPL"], r2["G10"] = {}, []
+        r2["Info"] = f"{q['MIN']:.0f} min {period}" if q.get("MIN") else ""
+        r2["Period"] = period
+        out.append(r2)
+    return pd.DataFrame(out)
+
+
+MILESTONE_HOLD = 1.20  # Yes-only milestone prices ("5+ in the 1st quarter"): ~20% margin (161 graded 1Q milestones, Dec 23)
+
+
+def build_recs(g: dict, df, book: dict, dfs: dict, m: str, label: str, tier: int, use_pp: bool,
+               period: str = "") -> list[dict]:
     """Pick-list rows for one game: line (sportsbook / PrizePicks / implied), BET/PASS with the implied-line and
-    EV guards, EV%, the line's source and price, and the minutes / hit-rate / B2B / spread context strip."""
-    kind = lg.kind
+    EV guards, EV%, the line's source and price, and the minutes / hit-rate / B2B / spread context strip.
+    period "1Q" / "1H": rows already carry the period projections and histories; lines are looked up under
+    market "PTS@1Q" etc., the sim drops the blowout factor, and no spread / blowout flag is shown."""
+    kind = "basketball_p" if period else lg.kind
+    lm = f"{m}@{period}" if period else m
+    if period:
+        tier = 0
     be_pp = linesmod.PP_SLIPS.get(st.session_state.get("pp_slip", "5-pick Flex"), 0.543)
     sp_home = (g.get("odds") or {}).get("spread_home")
     out = []
     for r in df.to_dict("records"):
-        dfs_line = linesmod.dfs_lookup(dfs, r["Player"], m)
-        line_t = dfs_line if (use_pp and dfs_line) else linesmod.lookup(book, r["Id"], r["Player"], m)
+        dfs_line = linesmod.dfs_lookup(dfs, r["Player"], lm)
+        line_t = dfs_line if (use_pp and dfs_line) else linesmod.lookup(book, r["Id"], r["Player"], lm)
         if line_t and line_t[1] in linesmod.DFS_SOURCES:  # DFS: no American odds -> price at the slip break-even
             am = _be_american(be_pp)
             line_t = (line_t[0], line_t[1], am, am)
         info = prop_line_info(r, m, label, kind, line_t, tier)
         v = info["verdict"]
-        p_model = v.get("p")
         over = r[f"P_{m}"] > info["line"]
+        if period:  # own verdict: small counts, no full-game variance / trap rules
+            hist_p = r.get(f"V10_{m}") or []
+            p_over_ = decide.prop_p_over(kind, m, r[f"P_{m}"], hist_p, info["line"])
+            side_txt = ("More" if over else "Less") if info["src"] in linesmod.DFS_SOURCES else ("Over" if over else "Under")
+            v = decide.verdict(False, "", f"{period} {side_txt} {info['line']:g} {label}", p_over_ if over else 1 - p_over_)
+            info["verdict"] = v
+        p_model = v.get("p")
         price = (line_t[2] if over else line_t[3]) if line_t and len(line_t) > 3 else None
         dec = _am_to_dec(price) if price is not None else (1 / be_pp if info["src"] in linesmod.DFS_SOURCES else 1.909)
         # market's no-vig chance for this side (both prices posted), else a fair 50/50 line
         po, pu = (_am_to_dec(line_t[2]) if line_t and len(line_t) > 3 else None,
                   _am_to_dec(line_t[3]) if line_t and len(line_t) > 3 else None)
+        one_sided = bool(po and not pu and info["src"] not in linesmod.DFS_SOURCES)
         if po and pu and info["src"] not in linesmod.DFS_SOURCES:
             q_over = (1 / po) / (1 / po + 1 / pu)
+            p_mkt = q_over if over else 1 - q_over
+        elif one_sided:  # milestone: only the Yes (over) price; strip a typical margin
+            q_over = min(0.97, (1 / po) / MILESTONE_HOLD)
             p_mkt = q_over if over else 1 - q_over
         else:
             p_mkt = 0.5
@@ -2177,7 +2263,26 @@ def build_recs(g: dict, df, book: dict, dfs: dict, m: str, label: str, tier: int
         sd_ = float(np.std(hist_)) if len(hist_) >= 4 else 0.0
         gap = r[f"P_{m}"] - info["line"]
         info["gap_flag"] = bool(info["posted"] and sd_ > 0 and abs(gap) > GAP_SD * max(sd_, 1.0) and tier == 0)
-        if info["gap_flag"] and v["verdict"] == "BET":
+        if period:
+            n_hist = len(hist_)
+            if not info["posted"]:
+                v.update(reason="Implied line — no real 1Q / 1H line to bet · lean only", lean=True)
+            elif one_sided and not over:
+                v.update(reason="Milestone market: only the Yes / over side is offered · no bet", lean=True)
+                info["ev"] = None  # no price exists for this side
+            elif r.get("Class") == "Q":
+                v.update(reason="Questionable status", lean=True)
+            elif n_hist < 5:
+                v.update(reason=f"Small sample ({n_hist} games with {period} data)", lean=True)
+            elif info["gap_flag"]:
+                v.update(reason=f"Model far from the market ({gap:+.1f}) — check news · lean only", lean=True)
+            elif info["ev"] is not None and info["ev"] >= EV_GATE:
+                v.update(verdict="BET", reason=(f"{(p_hit or 0) * 100:.0f}% to hit (model {(p_model or 0) * 100:.0f}% "
+                                                f"blended with {'the book' if po else 'a 50/50 line'}) · "
+                                                f"{info['ev'] * 100:+.1f}% EV"))
+            else:
+                v.update(reason=f"{(info['ev'] or 0) * 100:+.1f}% EV — under the +{EV_GATE * 100:.0f}% gate", lean=True)
+        if info["gap_flag"] and v["verdict"] == "BET" and not period:
             v.update(verdict="PASS", lean=True,
                      reason=(f"Model far from the market ({gap:+.1f} vs a {sd_:.1f} typical swing) — likely a "
                              f"minutes / injury read the books don't share; check news · lean only"))
@@ -2188,13 +2293,14 @@ def build_recs(g: dict, df, book: dict, dfs: dict, m: str, label: str, tier: int
                      reason=f"{info['ev'] * 100:+.1f}% EV — under the +{EV_GATE * 100:.0f}% gate · {v['reason']}")
         src = info["src"]
         if src in linesmod.DFS_SOURCES:
-            info["price_txt"] = f"{'PP' if src == 'PrizePicks' else 'UD'} Std"
+            info["price_txt"] = f"{'PP' if src == 'PrizePicks' else 'UD'} Std" + (" · PP only" if period else "")
         elif info["posted"]:
             info["price_txt"] = ("Book" if src != "ESPN odds" else "ESPN") + (f" {price:+.0f}" if price is not None else "")
         else:
             info["price_txt"] = "Implied"
         info["dfs_line"] = dfs_line[0] if dfs_line else None
-        info["mkt_edge"] = market_vs_pp(r, m, book, dfs_line, be_pp)
+        info["mkt_edge"] = None if period else market_vs_pp(r, m, book, dfs_line, be_pp)
+        info["period"] = period
         hist = r.get(f"V10_{m}") or []
         hits = sum((x > info["line"]) if over else (x < info["line"]) for x in hist)
         ctx = []
@@ -2205,15 +2311,15 @@ def build_recs(g: dict, df, book: dict, dfs: dict, m: str, label: str, tier: int
             ctx.append(f"L{len(hist)} {hits}/{len(hist)}")
         if r.get("B2BTonight"):
             ctx.append("B2B")
-        if sp_home is not None:
+        if sp_home is not None and not period:  # blowouts happen in the 2nd half: no flag on 1Q / 1H
             sp = sp_home if r.get("Home") else -sp_home
             ctx.append(f"Spr {sp:+g}{' ⚠️' if abs(sp) >= 10 else ''}")
         info["ctx"] = " · ".join(ctx)
         r["_info"] = info
-        r["_move"] = prop_move(g["id"], r["Id"], r["Player"], m)
+        r["_move"] = prop_move(g["id"], r["Id"], r["Player"], lm)
         r["_e"] = abs(r[f"P_{m}"] - info["line"])
         r["_game"] = g
-        r["_k"] = f'{g["id"]}|{r["Id"]}'
+        r["_k"] = f'{g["id"]}|{r["Id"]}|{period}'
         r["_conf"] = report.confidence(r, m, info)
         out.append(r)
     return out
@@ -2240,6 +2346,11 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
     m = st.segmented_control("Market", [k for k, _ in markets], default=markets[0][0], key=f"mkt_{sport}",
                              format_func=lambda k: mlabels[k], label_visibility="collapsed",
                              width="stretch") or markets[0][0]
+    period = ""
+    if lg.key == "NBA" and m in ("PTS", "REB", "AST", "PRA"):
+        per = st.segmented_control("Period", list(PERIOD_UI), default="FG", key=f"per_{sport}",
+                                   format_func=PERIOD_UI.get, label_visibility="collapsed") or "FG"
+        period = "" if per == "FG" else per
     all_mode = gid == ALL_GAMES
     chosen = (upcoming or playable) if all_mode else [next(x for x in playable if x["id"] == gid)]
 
@@ -2292,13 +2403,19 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
             floor = propmod.MIN_AVG.get(kind, {}).get(m)
             if floor is not None:
                 df = df[df[f"A5_{m}"].fillna(0).ge(floor) | df[f"P_{m}"].ge(floor)]
-            rows_g = build_recs(g, df, book, dfs, m, mlabels[m], tier, use_pp)
+            if period:
+                df = period_frame(g, df, period, slate)
+                if df.empty:
+                    continue
+            rows_g = build_recs(g, df, book, dfs, m, mlabels[m], tier, use_pp, period)
             n_book += sum(1 for r in rows_g if r["_info"]["posted"])
             n_dfs += sum(1 for r in rows_g if r["_info"].get("dfs_line") is not None)
             if g["state"] == "post":
                 box = grade.box_stats(lg, g["id"])
+                pbx = permod.period_box(lg, g["id"]) if period else None
                 for r in rows_g:
-                    act = grade.actual_value(kind, m, box.get(str(r["Id"])))
+                    act = (permod.actual(pbx, r["Id"], period, m) if period
+                           else grade.actual_value(kind, m, box.get(str(r["Id"]))))
                     sd = "Over" if r[f"P_{m}"] > r["_info"]["line"] else "Under"
                     r["_actual"], r["_result"] = act, grade.result(sd, r["_info"]["line"], act)
             recs += rows_g
@@ -2357,8 +2474,10 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
         pk = next(iter(by_k))
     r = by_k[pk]
     g = r["_game"]
-    H(report.report(SPORT_NAME.get(sport, sport), r, m, mlabels[m], kind, r["_info"], r["_conf"],
-                    verdict_html(r["_info"]["verdict"]), alt_drawer(r["_info"], mlabels[m]),
+    rkind = "basketball_p" if period else kind
+    H(report.report(SPORT_NAME.get(sport, sport), r, m, (f"{period} " if period else "") + mlabels[m], rkind,
+                    r["_info"], r["_conf"], verdict_html(r["_info"]["verdict"]),
+                    "" if period else alt_drawer(r["_info"], mlabels[m]),
                     news_html(newsmod.for_player(arts, r["Id"], r["Player"]))))
     track_pick_button(r, m, mlabels[m], g)
     H(movement_card(g["id"], r["Id"], r["Player"], m, mlabels[m], books_by_g.get(g["id"], {})))

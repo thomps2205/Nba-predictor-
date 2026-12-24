@@ -67,7 +67,7 @@ def prop_p_over(kind: str, m: str, proj: float, hist: list[float], line: float) 
     try:
         from . import sim
 
-        if kind in ("basketball", "football", "hockey"):
+        if kind in ("basketball", "football", "hockey", "basketball_p"):
             return min(0.995, max(0.005, sim.p_over(kind, m, proj, hist, line)))
     except Exception:
         pass

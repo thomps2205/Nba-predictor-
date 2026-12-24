@@ -188,6 +188,24 @@ streamlit run app.py
     * A projection more than one L10 standard deviation from a real line is flagged as probable model error and shown as a lean only.
   * **PrizePicks:** lines are priced at your slip type's per-leg break-even, set in Settings: 5-pick Flex 54.25%, 6-pick Flex 54.21%, 2-pick Power 57.74%, 3-pick Power 55.03%, 4-pick Power 56.23%.
   * **ESPN prices:** the app now reads ESPN's over and under prices and opening lines, so line movement starts from the book's own opener.
+* **1st-quarter / 1st-half NBA props** (`engine/periods.py`; Full · 1H · 1Q selector under the stat picker, on single games and ⭐ All games):
+  * **Real period stats from ESPN play-by-play:** each finished game is turned into every player's points, rebounds, assists and minutes per quarter. Points come from scoring plays, assists from the second participant on a made shot, rebounds from rebound plays, and minutes from the starters plus each substitution's clock. Checked against ESPN's box score: points, rebounds and assists exact for all 20 players, minutes within 0.5. Each game is cached for 30 days.
+  * **Projection (never full game ÷ 4):**
+    * Start from the player's minutes-capped, team-anchored full-game projection.
+    * Multiply by his own share of that stat in the period over his last 10 games, shrunk toward the league share for his role (starters take far more of the 1st quarter than bench players).
+    * Hold team minutes to 60 for 1Q and 120 for 1H, and cap players' points at the team's projected 1Q or 1H score.
+  * **Backtest:** a leave-one-out check over 3,254 player-games put predicted minus actual at +0.01 to +0.02 for every stat, starters and bench alike.
+  * **Simulation:** negative binomial on his own period history, with no blowout factor and no spread or ⚠️ flag on 1Q / 1H cards. The sim's spread is 0.93 to 1.15 of real first-quarter spread.
+  * **Lines:**
+    * ESPN's priced 1st-quarter milestones (Points, Rebounds, Assists, PRA "N+", Yes side only; ESPN has no 1st-half player props).
+    * PrizePicks NBA1Q and NBA1H boards, found automatically when PrizePicks answers, or via the "every board" link in the loader. Goblins and demons are dropped.
+  * **Calibration:**
+    * Milestone Yes prices carry about 20% margin: 161 graded 1st-quarter milestones hit 39.8% against 47.9% implied, and betting every Yes returned −17%.
+    * The market chance is the price ÷ 1.20, and only the Yes side is ever bettable.
+    * PrizePicks-only 1Q and 1H lines are shrunk toward 50/50 (35/65) and labelled "PP only".
+    * Implied lines are never a BET.
+  * **Tracking:** tracked 1Q / 1H picks store their period. Grading uses only Q1 or Q1+Q2 stats from the play-by-play, never full-game totals, and `clv_cron.py` snapshots the 1Q line as the close.
+  * **`tools/bias_check.py`** now also reports the 1Q / 1H backtest, the model against ESPN's live 1Q milestones, the sim spread ratios, and grades any milestone whose 1st quarter is already over.
 * **Permanent storage (survives reboots and redeploys):** tracked picks, results and bankroll challenges are saved as JSON in this GitHub repo, on a separate `sharpboard-data` branch so a save never triggers a redeploy (`engine/store.py`, GitHub Contents API).
   * **Setup:** add `GITHUB_TOKEN` to the Streamlit secrets: a fine-grained token with **Contents: read and write** on this repo only.
   * **Merging:** the local file is kept and merged with the GitHub copy, so nothing is lost either way. A deletion wins, then a graded leg, then the newer edit.
