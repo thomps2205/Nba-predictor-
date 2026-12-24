@@ -1,0 +1,35 @@
+name: SharpBoard closing lines + grading
+
+on:
+  schedule:
+    # NBA tip windows, Eastern Standard Time (UTC-5): every 15 min, 6:00-10:45 PM ET
+    - cron: "*/15 23 * * *"
+    - cron: "*/15 0-3 * * *"
+    # 6:05 AM ET: grade last night's finished games
+    - cron: "5 11 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write   # read/write data/tracked_picks.json on the sharpboard-data branch
+
+concurrency:
+  group: sharpboard-cron
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests numpy pandas
+      - name: Snapshot closes / grade picks
+        run: |
+          if [ "$(date -u +%H)" = "11" ]; then python tools/clv_cron.py --grade; else python tools/clv_cron.py; fi
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPO: ${{ github.repository }}
+          DATA_BRANCH: sharpboard-data

@@ -33,6 +33,7 @@ import engine.teams
 import engine.ufc
 import engine.ufc_props
 import engine.streaks
+import engine.store
 import engine.challenge
 import engine.feedback
 import engine.learner
@@ -45,7 +46,7 @@ import engine.grade
 import engine.ui
 
 _ENGINE = [engine.common, engine.sim, engine.decide, engine.espn, engine.teams, engine.props, engine.streaks, engine.lines, engine.news, engine.ufc,
-           engine.ufc_props, engine.parlays, engine.challenge, engine.feedback, engine.learner, engine.movement, engine.pbp, engine.ui, engine.report, engine.grade]  # dependency order
+           engine.ufc_props, engine.parlays, engine.store, engine.challenge, engine.feedback, engine.learner, engine.movement, engine.pbp, engine.ui, engine.report, engine.grade]  # dependency order
 
 
 @st.cache_resource(show_spinner=False)
@@ -69,7 +70,7 @@ def _refresh_engine() -> None:
 
 _refresh_engine()
 
-from engine import decide, grade, report, espn, lines as linesmod, news as newsmod, parlays, props as propmod, teams, streaks as streakmod, challenge as chmod, feedback as fbmod, learner as lrn, movement as mvmod, pbp as pbpmod, sim as simmod, ufc, ufc_props  # noqa: E402
+from engine import decide, grade, report, espn, lines as linesmod, news as newsmod, parlays, props as propmod, teams, streaks as streakmod, store as storemod, challenge as chmod, feedback as fbmod, learner as lrn, movement as mvmod, pbp as pbpmod, sim as simmod, ufc, ufc_props  # noqa: E402
 from engine.common import ET, NOTES, cache_fresh, clear_disk_cache, fmt_spread, ml_to_prob, norm_name  # noqa: E402
 from engine.espn import LEAGUES, League  # noqa: E402
 from engine.ui import (CSS, H, avatar_html, edge_badge, empty_card, esc, ladder_html,  # noqa: E402
@@ -1148,6 +1149,11 @@ def streak_parlay(rows: list[dict], proj: dict, games_by_id: dict, slate_games: 
                                            min(5, len(pool)), 1, key=f"spl_n_{sport}_{len(pool)}")
     picks = pool[:n]
     p_all = streakmod.parlay_prob(picks)
+    same = {gid_: c for gid_, c in __import__("collections").Counter(x["gid"] for x in picks).items() if c > 1}
+    if same:
+        st.warning(f"{sum(same.values())} legs share a game ({len(same)} game{'s' if len(same) != 1 else ''}). "
+                   "On PrizePicks, slips with teammates or opponents from the same game can pay less than the "
+                   "standard multiplier, and correlated legs make the combined chance above optimistic.")
     n_games = len({x["gid"] for x in picks})
     fair = decide.american(p_all) if 0.001 < p_all < 0.999 else "—"
     H(f'<div class="card"><div class="ghead"><div class="pl-title">{n}-leg streak parlay'
@@ -2023,7 +2029,11 @@ def track_pick_button(r: dict, m: str, label: str, g: dict) -> None:
 
 
 def _close_point(leg: dict) -> list | None:
-    """Last saved line/price for the leg's player and market before tip-off (line-movement history)."""
+    """The pick's closing line: the scheduled job's pre-tip snapshot if there is one, else the last line this app
+    saved before tip-off (line-movement history)."""
+    c = leg.get("close")
+    if c and c.get("line") is not None:
+        return [c.get("ts", 0), c["line"], c.get("over"), c.get("under"), c.get("src", "")]
     hist = mvmod.load(leg["sport"], leg["gid"])
     pts = hist.get(f"{leg['m']}|id:{leg['pid']}") or hist.get(f"{leg['m']}|{norm_name(leg['name'])}") or []
     tip = leg.get("tip_ts")
@@ -2059,6 +2069,7 @@ def clv_panel(games_: list[dict]) -> None:
             st.caption("Tap 📌 Track this pick under a player report. Each pick is graded from the box score, and "
                        "its closing-line value is read from the last line saved before tip-off.")
             return
+        st.caption(f"Storage: {storemod.status()}")
         pend = [x for x in legs if not x.get("result") and x.get("tip_ts") and time.time() < x["tip_ts"]]
         if pend and st.button(f"📸 Snapshot closing lines now ({len(pend)} picks before tip)", key="clv_snap",
                               width="stretch"):
@@ -2135,7 +2146,7 @@ def build_recs(g: dict, df, book: dict, dfs: dict, m: str, label: str, tier: int
     """Pick-list rows for one game: line (sportsbook / PrizePicks / implied), BET/PASS with the implied-line and
     EV guards, EV%, the line's source and price, and the minutes / hit-rate / B2B / spread context strip."""
     kind = lg.kind
-    be_pp = linesmod.PP_SLIPS.get(st.session_state.get("pp_slip", "5-pick Flex"), 0.5425)
+    be_pp = linesmod.PP_SLIPS.get(st.session_state.get("pp_slip", "5-pick Flex"), 0.543)
     sp_home = (g.get("odds") or {}).get("spread_home")
     out = []
     for r in df.to_dict("records"):
@@ -2327,7 +2338,7 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
                 "- **ESPN / Book**: a real sportsbook line with its price (ESPN's feed, or The Odds API).\n"
                 "- **PP / UD Std**: a PrizePicks / Underdog standard line, priced at your slip's break-even "
                 f"({st.session_state.get('pp_slip', '5-pick Flex')}: "
-                f"{linesmod.PP_SLIPS.get(st.session_state.get('pp_slip', '5-pick Flex'), 0.5425) * 100:.1f}% per leg).\n"
+                f"{linesmod.PP_SLIPS.get(st.session_state.get('pp_slip', '5-pick Flex'), 0.543) * 100:.1f}% per leg).\n"
                 "- **Implied**: no line posted — last-5 / last-10 average × the opponent's defense. Shown as a lean, "
                 "never a BET (you can't bet a made-up number).\n"
                 f"- A 🟢 BET needs a real edge **and** at least **+{EV_GATE * 100:.0f}% EV** at the price.\n"
@@ -3061,15 +3072,17 @@ def render_challenge() -> None:
         st.warning(f"Delete \"{ch['name']}\" and its history?")
         d1, d2 = st.columns(2)
         if d1.button("Yes, delete", key="ch_del_yes", width="stretch"):
-            chmod.path(ch["name"]).unlink(missing_ok=True)
+            chmod.delete(ch["name"])
             st.session_state["ch_del_confirm"] = False
             st.rerun()
         if d2.button("Keep it", key="ch_del_no", width="stretch"):
             st.session_state["ch_del_confirm"] = False
             st.rerun()
-    note("Challenges are saved on the app server under their name. Streamlit Cloud can wipe that storage when the "
-         "app restarts or redeploys — tap Backup after each bet and restore it from the setup screen if needed. "
-         "Gamble responsibly: only stake what you can afford to lose (1-800-GAMBLER).")
+    note(("Saved to your GitHub repo (" + storemod.status() + ") — survives reboots and redeploys. "
+          if storemod.enabled() else
+          "Saved on the app server only: Streamlit Cloud can wipe it on reboot / redeploy. Add a GITHUB_TOKEN in "
+          "Streamlit secrets to keep it permanently, or tap Backup after each bet. ")
+         + "Gamble responsibly: only stake what you can afford to lose (1-800-GAMBLER).")
 
 
 def restart_card(ch: dict) -> None:

@@ -188,6 +188,15 @@ streamlit run app.py
     * A projection more than one L10 standard deviation from a real line is flagged as probable model error and shown as a lean only.
   * **PrizePicks:** lines are priced at your slip type's per-leg break-even, set in Settings: 5-pick Flex 54.25%, 6-pick Flex 54.21%, 2-pick Power 57.74%, 3-pick Power 55.03%, 4-pick Power 56.23%.
   * **ESPN prices:** the app now reads ESPN's over and under prices and opening lines, so line movement starts from the book's own opener.
+* **Permanent storage (survives reboots and redeploys):** tracked picks, results and bankroll challenges are saved as JSON in this GitHub repo, on a separate `sharpboard-data` branch so a save never triggers a redeploy (`engine/store.py`, GitHub Contents API).
+  * **Setup:** add `GITHUB_TOKEN` to the Streamlit secrets: a fine-grained token with **Contents: read and write** on this repo only.
+  * **Merging:** the local file is kept and merged with the GitHub copy, so nothing is lost either way. A deletion wins, then a graded leg, then the newer edit.
+  * **Without a token:** the app falls back to local files.
+* **Automatic closing lines and grading** (`tools/clv_cron.py` + `.github/workflows/clv_cron.yml`):
+  * **Closing lines:** every 15 minutes from 6:00 to 10:45 PM ET, the job saves the current ESPN line and prices as the close for any tracked pick tipping within 25 minutes.
+  * **Grading:** at 6:05 AM ET it grades finished games.
+  * **Token:** it uses the workflow's built-in token, so there's nothing extra to set up.
+* **More tweaks:** 5-pick Flex break-even is now 54.3%. Cards over +8% EV get "📰 Check late news". The streak parlay builder warns when legs share a game, since PrizePicks pays less on same-game slips.
 * **Projection calibration:**
   * **The bias:** `tools/bias_check.py` compares every projection with the real ESPN line. On Dec 23 it found points running +2.19 above the line, with 83% of players projected over, while players' own L10 averages matched the line (+0.03).
   * **The cause:** the injury step handed every team 35–55 extra minutes, because a player's average minutes only counts the games he played.

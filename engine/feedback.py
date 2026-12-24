@@ -24,17 +24,62 @@ FACTOR_RANGE = (0.70, 1.10)
 # --------------------------------------------------------------------------
 # Storage
 # --------------------------------------------------------------------------
-def load() -> list[dict]:
+REMOTE_PATH = "data/tracked_picks.json"  # on the GitHub data branch (engine.store) when a token is set
+
+
+def _local() -> list[dict]:
     try:
         return json.loads(STORE.read_text()) if STORE.exists() else []
     except Exception:
         return []
 
 
-def save(rows: list[dict]) -> None:
+def _write_local(rows: list[dict]) -> None:
     tmp = STORE.with_suffix(".tmp")
     tmp.write_text(json.dumps(rows, indent=1))
     tmp.replace(STORE)
+
+
+def merge_rows(remote: list[dict], mine: list[dict]) -> list[dict]:
+    """Union of two copies by leg key: a deletion wins, then a graded leg, then the newer edit."""
+    out: dict = {}
+    for r in list(remote or []) + list(mine or []):
+        k = _key(r)
+        cur = out.get(k)
+        if cur is None:
+            out[k] = r
+            continue
+        if r.get("deleted") or cur.get("deleted"):
+            out[k] = {**cur, **r, "deleted": True}
+        elif bool(r.get("result")) != bool(cur.get("result")):
+            out[k] = r if r.get("result") else cur
+        else:
+            out[k] = {**cur, **r} if (r.get("edited", r.get("ts", 0)) or 0) >= (cur.get("edited", cur.get("ts", 0)) or 0) else {**r, **cur}
+    return sorted(out.values(), key=lambda r: r.get("ts") or 0)
+
+
+def load(include_deleted: bool = False) -> list[dict]:
+    """Every tracked leg: the GitHub copy merged with the local one (so nothing is lost either way)."""
+    from . import store
+
+    rows = _local()
+    if store.enabled():
+        remote = store.read(REMOTE_PATH, None)
+        if remote is not None:
+            rows = merge_rows(remote, rows)
+            _write_local(rows)
+    return rows if include_deleted else [r for r in rows if not r.get("deleted")]
+
+
+def save(rows: list[dict]) -> None:
+    """Save locally and, with a token, to the GitHub data branch (merged with any newer remote copy)."""
+    from . import store
+
+    keep = {_key(r) for r in rows}
+    full = [r for r in _local() if r.get("deleted") and _key(r) not in keep] + rows
+    _write_local(full)
+    if store.enabled():
+        store.write(REMOTE_PATH, full, "SharpBoard: update tracked picks", merge=merge_rows)
 
 
 def _key(r: dict) -> str:
@@ -70,13 +115,15 @@ def set_result(idx: int, result: str | None) -> None:
     if 0 <= idx < len(rows):
         rows[idx]["result"] = result
         rows[idx]["graded_by"] = "you"
+        rows[idx]["edited"] = time.time()
         save(rows)
 
 
 def remove(idx: int) -> None:
     rows = load()
     if 0 <= idx < len(rows):
-        rows.pop(idx)
+        rows[idx]["deleted"] = True  # kept as a tombstone so a stale copy elsewhere can't bring it back
+        rows[idx]["edited"] = time.time()
         save(rows)
 
 

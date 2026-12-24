@@ -109,21 +109,46 @@ def path(name: str):
     return STORE / f"{slug(name)}.json"
 
 
+def _remote(name: str) -> str:
+    return f"data/challenges/{slug(name)}.json"
+
+
 def load(name: str) -> dict | None:
-    p = path(name)
-    if not slug(name) or not p.exists():
+    """A saved challenge: the GitHub copy (engine.store) when a token is set, else the local file."""
+    from . import store
+
+    if not slug(name):
         return None
-    try:
-        return json.loads(p.read_text())
-    except Exception:
-        return None
+    ch = None
+    if store.enabled():
+        ch = store.read(_remote(name), None)
+    if ch is None:
+        p = path(name)
+        if p.exists():
+            try:
+                ch = json.loads(p.read_text())
+            except Exception:
+                ch = None
+    return None if (not ch or ch.get("deleted")) else ch
 
 
 def save(ch: dict) -> None:
+    from . import store
+
     p = path(ch["name"])
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(ch, indent=1))
     tmp.replace(p)
+    if store.enabled():
+        store.write(_remote(ch["name"]), ch, f"SharpBoard: challenge {slug(ch['name'])}")
+
+
+def delete(name: str) -> None:
+    from . import store
+
+    path(name).unlink(missing_ok=True)
+    if store.enabled():
+        store.write(_remote(name), {"deleted": True, "name": name}, f"SharpBoard: delete challenge {slug(name)}")
 
 
 def new(name: str, start: float, target: float, days: int, rollover: float) -> dict:

@@ -221,6 +221,8 @@ def pick_row(r: dict, m: str, label: str, info: dict, conf: int) -> str:
     if g and r.get("_all"):
         game = f' · {g["away"]["abbr"]}@{g["home"]["abbr"]}'
     ctx = info.get("ctx", "")
+    if ev is not None and ev > 0.08 and info.get("posted"):
+        ctx = (ctx + " · " if ctx else "") + "📰 Check late news"
     return (f'<div class="pk">{_shot(r["Headshot"], r["Player"], "shot")}<div class="mid">'
             f'<div class="nm">{esc(r["Player"])}<small>{esc(r.get("Team", ""))}{esc(game)}</small></div>'
             f'<div class="rec"><b class="{"pos" if over else "neg"}">{side}</b> {line:g} {esc(label)} · '
