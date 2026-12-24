@@ -130,12 +130,12 @@ letter-spacing:.04em}
 .pk .nm small{color:var(--muted);font-weight:600;font-size:.66rem;margin-left:6px}
 .pk .rec .pj{color:var(--muted);font-weight:600}
 .pk .rec2{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:3px}
-.pk .rec2 .perpill{font-size:.58rem;font-weight:900;padding:1px 5px;border-radius:5px;background:#f59e0b;color:#111;
-margin-right:6px;vertical-align:middle}
+.pk .rec2 .srcchip{margin-left:0}
+.perpill{display:inline-block;font-size:.58rem;font-weight:900;padding:1px 5px;border-radius:5px;background:#f59e0b;
+color:#111;margin-right:6px;vertical-align:middle;line-height:1.4}
 .mkchip{font-size:.6rem;font-weight:900;padding:1px 6px;border-radius:5px;background:#1e3a8a;color:#bfdbfe;
 white-space:nowrap}
 .mkchip.both{background:linear-gradient(90deg,#7c3aed,#16a34a);color:#fff}
-.srcchip{margin-left:0}
 .pk .ctx{color:var(--muted);font-size:.64rem;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pk .ed{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-family:inherit}
 .pk .ed .edv{font-size:.8rem;font-weight:800}

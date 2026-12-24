@@ -20,7 +20,7 @@ for g in games:
         profiles.setdefault(g[sd]["id"], T.team_profile(lg, g[sd]["id"], g["date"]))
 base=T.league_baseline("NBA", profiles); b2b=T.back_to_back_teams(profiles, today)
 lost={g[s]["id"]: P.lost_points(lg, g[s], inj, 0.5, g["date"]) for g in games for s in ("home","away")}
-HOLD=1.20  # Yes-only milestone margin (keep in step with app.MILESTONE_HOLD)
+HOLD=1.12  # Yes-only milestone margin (keep in step with app.MILESTONE_HOLD)
 rows=[]
 prow=[]          # 1Q milestone rows: model vs market
 loo={"1Q": [], "1H": []}  # leave-one-out share backtest: (pred, actual, market)
@@ -106,6 +106,14 @@ for m in ("PTS","REB","AST"):
     if xs:
         print(f"  {m}: n={len(xs)}  mean(model P - market P)={np.mean([x['pm']-x['pk'] for x in xs])*100:+.1f} pts  "
               f"mean(proj - line)={np.mean([x['proj']-x['line'] for x in xs]):+.2f}")
+for m in ("PTS","REB","AST"):
+    xs=sorted([x for x in prow if x["m"]==m], key=lambda x: -abs(x["proj"]-x["line"]))[:5]
+    if xs:
+        print(f"  biggest 1Q {m} gaps vs the milestone line:")
+        for x in xs:
+            print(f"    {x['name'][:22]:22s} proj {x['proj']:4.1f}  line {x['line']:4.1f} ({x['line']+0.5:.0f}+ at {x['yes']:+.0f})  "
+                  f"gap {x['proj']-x['line']:+.1f}  model {x['pm']*100:3.0f}% vs market {x['pk']*100:3.0f}%  "
+                  f"({'starter' if x['starter'] else 'bench'}, {x['n']} games of 1Q data)")
 if qsd:
     for m in ("PTS","REB","AST"):
         rr=[r for mm,r in qsd if mm==m]

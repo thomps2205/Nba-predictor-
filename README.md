@@ -200,12 +200,18 @@ streamlit run app.py
     * ESPN's priced 1st-quarter milestones (Points, Rebounds, Assists, PRA "N+", Yes side only; ESPN has no 1st-half player props).
     * PrizePicks NBA1Q and NBA1H boards, found automatically when PrizePicks answers, or via the "every board" link in the loader. Goblins and demons are dropped.
   * **Calibration:**
-    * Milestone Yes prices carry about 20% margin: 161 graded 1st-quarter milestones hit 39.8% against 47.9% implied, and betting every Yes returned −17%.
-    * The market chance is the price ÷ 1.20, and only the Yes side is ever bettable.
+    * Milestone Yes prices carry about 12% margin: 222 graded 1st-quarter milestones on Dec 23 hit 42.8% against 48.0% implied, and betting every Yes returned −10.8%.
+    * The market chance is the price ÷ 1.12, and only the Yes side is ever bettable.
+    * The model ran about 5 points under the actual hit rate on those milestones, so 1Q BETs are rare by design. Re-check with `tools/bias_check.py` before trusting them.
     * PrizePicks-only 1Q and 1H lines are shrunk toward 50/50 (35/65) and labelled "PP only".
     * Implied lines are never a BET.
   * **Tracking:** tracked 1Q / 1H picks store their period. Grading uses only Q1 or Q1+Q2 stats from the play-by-play, never full-game totals, and `clv_cron.py` snapshots the 1Q line as the close.
   * **`tools/bias_check.py`** now also reports the 1Q / 1H backtest, the model against ESPN's live 1Q milestones, the sim spread ratios, and grades any milestone whose 1st quarter is already over.
+* **Load speed:**
+  * **Defaults:** Player Props opens on the next game, and ⭐ All games is one tap away. Play-by-play splits load only when switched on. In ⭐ All games 1Q/1H mode, games with no period lines posted skip the play-by-play.
+  * **Measured cold:** 18.6 s, 165 requests and 256 MB for the first load, about 2 s to switch to 1Q, and about 0.3 s after that. ESPN data is cached on disk.
+* **Minute budget, smarter trimming:** when a team's projected minutes exceed 240, the trim comes first from the minutes handed out for injured teammates, then from the bench and rotation. Core players (28+ minutes) are trimmed last and never below 97% of their own average. A flat percentage cut had left the top-25 scorers −1.38 points under their lines (Jokic 17.1 vs 24.5); they're now at −0.04.
+* **Usage bump:** the injury usage bump for rebounds and assists is reduced. Bias vs the line is now points +0.09, rebounds +0.11, assists +0.29; the books set assist lines about 0.19 under L10.
 * **Permanent storage (survives reboots and redeploys):** tracked picks, results and bankroll challenges are saved as JSON in this GitHub repo, on a separate `sharpboard-data` branch so a save never triggers a redeploy (`engine/store.py`, GitHub Contents API).
   * **Setup:** add `GITHUB_TOKEN` to the Streamlit secrets: a fine-grained token with **Contents: read and write** on this repo only.
   * **Merging:** the local file is kept and merged with the GitHub copy, so nothing is lost either way. A deletion wins, then a graded leg, then the newer edit.

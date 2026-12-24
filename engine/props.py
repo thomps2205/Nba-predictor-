@@ -30,6 +30,7 @@ HEADSHOT = "https://a.espncdn.com/i/headshots/{league}/players/full/{id}.png"
 MAX_MIN = {"NBA": 40.0, "NCAAB": 38.0}
 TEAM_MIN = {"NBA": 240.0, "NCAAB": 200.0}   # regulation team minutes per game
 MIN_SHARE = 1.0    # share of those the listed rotation plays
+CORE_MIN = 28.0    # players averaging this many minutes are trimmed last when a team is over its minute budget
 PTS_SHARE = 1.0    # share of the team's projected points the listed rotation can score
 
 
@@ -211,8 +212,8 @@ def _basketball(lg, players, tp, op, base, proj, is_b2b, q_sit, common) -> list[
     denom = sum(i[4] * (1 - i[6]) for i in active) or 1.0
     team_tot = {k: sum(float(np.mean([r[k] for r in i[1]])) * (1 - i[6]) for i in active) + lost[k] or 1.0
                 for k in ("PTS", "REB", "AST")}
-    usg = {"PTS": 1 + 0.30 * lost["PTS"] / team_tot["PTS"], "REB": 1 + 0.20 * lost["REB"] / team_tot["REB"],
-           "AST": 1 + 0.15 * lost["AST"] / team_tot["AST"]}
+    usg = {"PTS": 1 + 0.30 * lost["PTS"] / team_tot["PTS"], "REB": 1 + 0.10 * lost["REB"] / team_tot["REB"],
+           "AST": 1 + 0.05 * lost["AST"] / team_tot["AST"]}
     poss = proj.get("poss")
     pace_f = poss / tp["pace"] if poss and tp.get("pace") else 1.0
     if op.get("pace") and base.get("pace"):
@@ -233,8 +234,25 @@ def _basketball(lg, players, tp, op, base, proj, is_b2b, q_sit, common) -> list[
     budget = TEAM_MIN.get(lg.key, 240.0) * MIN_SHARE
     expected = sum(x[7] * (1 - x[6]) for x in plan) or 1.0
     min_scale = min(1.0, budget / expected)
-    for x in plan:
-        x[7] *= min_scale
+    excess = expected - budget
+    if excess > 0:
+        # trim the way rotations really shrink: first the minutes handed out for injured teammates, then the
+        # bench / rotation; core players (28+ min) last, and never below 97% of their own average. A flat
+        # percentage cut took real minutes from stars (top scorers ran -1.4 pts vs their lines).
+        def take(pool, amount):
+            room = sum(r for _, r in pool)
+            if room <= 0 or amount <= 0:
+                return amount
+            f = min(1.0, amount / room)
+            for x, r in pool:
+                x[7] -= r * f
+            return amount - room * f
+        added = [(x, max(0.0, x[7] - x[4]) * (1 - x[6])) for x in plan]
+        excess = take(added, excess)
+        bench = [(x, max(0.0, x[7] - 0.6 * x[4]) * (1 - x[6])) for x in plan if x[4] < CORE_MIN]
+        excess = take(bench, excess)
+        core = [(x, max(0.0, x[7] - 0.97 * x[4]) * (1 - x[6])) for x in plan if x[4] >= CORE_MIN]
+        take(core, excess)
     # 2) per-minute rates -> raw projections
     raw = []
     for a, l10, status, cls, avg_min, avail, sit, pm in plan:

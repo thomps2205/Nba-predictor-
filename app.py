@@ -2209,7 +2209,7 @@ def period_frame(g: dict, df, period: str, slate: dict):
     return pd.DataFrame(out)
 
 
-MILESTONE_HOLD = 1.20  # Yes-only milestone prices ("5+ in the 1st quarter"): ~20% margin (161 graded 1Q milestones, Dec 23)
+MILESTONE_HOLD = 1.12  # Yes-only milestone prices ("5+ in the 1st quarter"): ~12% margin (222 graded 1Q milestones, Dec 23)
 
 
 def build_recs(g: dict, df, book: dict, dfs: dict, m: str, label: str, tier: int, use_pp: bool,
@@ -2335,10 +2335,13 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
         return
     upcoming = [g for g in playable if g["state"] == "pre"]
     labels = {}
+    game_lbl = {g["id"]: f'{g["away"]["abbr"]} @ {g["home"]["abbr"]}'
+                + (f'  ·  {g["tip"]:%a %-I:%M %p}' if g["tip"] is not None else "") for g in playable}
+    first = (upcoming or playable)[0]["id"]  # default: the next game (fast first load); All games one tap away
+    labels[first] = game_lbl[first]
     if len(playable) > 1:
-        labels[ALL_GAMES] = f"⭐ All games · top +EV ({len(upcoming or playable)})"
-    labels.update({g["id"]: f'{g["away"]["abbr"]} @ {g["home"]["abbr"]}'
-                   + (f'  ·  {g["tip"]:%a %-I:%M %p}' if g["tip"] is not None else "") for g in playable})
+        labels[ALL_GAMES] = f"⭐ All games · top +EV ({len(upcoming or playable)}) — slower first load"
+    labels.update({k: v for k, v in game_lbl.items() if k != first})
     gid = st.selectbox("Game", list(labels), format_func=labels.get, key=f"prop_game_{sport}",
                        label_visibility="collapsed")
     markets = propmod.MARKETS[kind]
@@ -2404,6 +2407,9 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
             if floor is not None:
                 df = df[df[f"A5_{m}"].fillna(0).ge(floor) | df[f"P_{m}"].ge(floor)]
             if period:
+                if all_mode and not any(isinstance(k, tuple) and str(k[1]).endswith(f"@{period}")
+                                        for src_ in (book, dfs) for k in src_):
+                    continue  # no 1Q / 1H lines posted for this game: nothing to rank, skip the play-by-play
                 df = period_frame(g, df, period, slate)
                 if df.empty:
                     continue
@@ -2435,7 +2441,9 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
         for r in recs:
             r["_all"] = True
         if not recs:
-            empty_card("No real sportsbook or PrizePicks lines posted on the slate yet.")
+            empty_card(f"No real {period + ' ' if period else ''}sportsbook or PrizePicks lines posted on the slate yet.",
+                       "Pick a single game to see its projections against implied lines"
+                       + (", or load PrizePicks' 1Q / 1H boards in Filters & books." if period else "."))
             return
     else:
         recs.sort(key=lambda r: (rank.get(r["_info"]["verdict"]["verdict"], 3),
@@ -2481,10 +2489,13 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
                     news_html(newsmod.for_player(arts, r["Id"], r["Player"]))))
     track_pick_button(r, m, mlabels[m], g)
     H(movement_card(g["id"], r["Id"], r["Player"], m, mlabels[m], books_by_g.get(g["id"], {})))
-    try:
-        H(pbp_card(g, r["Id"], r["Player"], r["Team"], m))
-    except Exception as e:
-        NOTES["pbp"] = f"Play-by-play splits unavailable ({type(e).__name__})."
+    if lg.kind in ("basketball", "football") and st.toggle(
+            "🏀🏈 Show play-by-play splits vs tonight's opponent (shot zones / run & pass areas)",
+            key=f"pbp_on_{sport}"):
+        try:
+            H(pbp_card(g, r["Id"], r["Player"], r["Team"], m))
+        except Exception as e:
+            NOTES["pbp"] = f"Play-by-play splits unavailable ({type(e).__name__})."
     if not all_mode:
         H(movers_card(g["id"], mlabels, {**{f"id:{x['Id']}": x["Player"] for x in all_players},
                                           **{norm_name(x["Player"]): x["Player"] for x in all_players}}))
