@@ -2192,7 +2192,8 @@ def period_frame(g: dict, df, period: str, slate: dict):
     out = []
     for r in rows:
         q = pp.get(r["Id"])
-        if not q or q["n"] < 1:
+        if not q or q["n"] < PERIOD_MIN_GAMES or q.get("MIN", 0) < PERIOD_MIN_MIN[period]:
+            # too little 1Q / 1H history (e.g. 1 game since a trade or return) or a deep-bench cameo: no card
             continue
         r2 = dict(r)
         for mk in ("PTS", "REB", "AST", "PRA"):
@@ -2209,6 +2210,8 @@ def period_frame(g: dict, df, period: str, slate: dict):
     return pd.DataFrame(out)
 
 
+PERIOD_MIN_GAMES = 3                    # games of his own 1Q / 1H play-by-play needed for a card
+PERIOD_MIN_MIN = {"1Q": 3.0, "1H": 6.0}  # projected minutes in the period below this -> deep bench, no card
 MILESTONE_HOLD = 1.12  # Yes-only milestone prices ("5+ in the 1st quarter"): ~12% margin (222 graded 1Q milestones, Dec 23)
 
 
@@ -2398,7 +2401,8 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
                                slate["profiles"], slate["base"], slate["b2b"], inj)
             if df.empty:
                 continue
-            all_players += [{**x, "_k": f'{g["id"]}|{x["Id"]}'} for x in df[["Id", "Player", "Team"]].to_dict("records")]
+            all_players += [{**x, "_k": f'{g["id"]}|{x["Id"]}|{period}'}
+                            for x in df[["Id", "Player", "Team"]].to_dict("records")]
             book, books = game_book(g)
             books_by_g[g["id"]] = books
             if side != "Both" and not all_mode:
@@ -2429,6 +2433,16 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
     if not recs:
         empty_card("No players qualify for this market yet.")
         return
+    n_noline = sum(1 for r in recs if not r["_info"]["posted"])
+    if not all_mode and n_noline:
+        show_all = st.toggle(f"Show players without a real line ({n_noline} implied)", key=f"noline_{sport}")
+        if not show_all:
+            kept = [r for r in recs if r["_info"]["posted"]]
+            if kept:
+                recs = kept
+            else:
+                note(f"No real {(period + ' ') if period else ''}{mlabels[m]} lines posted for this game yet — "
+                     "showing implied lines (leans only).")
     rank = {"BET": 0, "PASS": 1, "NO LINE": 2}
     if all_mode:  # best expected value first, real lines only
         recs = [r for r in recs if r["_info"]["posted"]]
@@ -2474,9 +2488,13 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
       + "</div>")
     by_k = {r["_k"]: r for r in recs}
     names = {x["_k"]: f'{x["Player"]} · {x["Team"]}' for x in all_players}  # stable across markets / filters
+    for k, r_ in by_k.items():  # richer label for players with a pick: side, line, market, period
+        inf = r_["_info"]
+        sd = ("O" if r_[f"P_{m}"] > inf["line"] else "U")
+        names[k] = (f'{r_["Player"]} · {r_["Team"]} · {sd} {inf["line"]:g} {m}' + (f" · {period}" if period else ""))
     order = list(by_k) + [k for k in names if k not in by_k]
-    pk = st.selectbox("Player report", order, key=f"rep_{sport}_{gid}", label_visibility="collapsed",
-                      format_func=lambda k: f"📋  {names.get(k, k)}")
+    pk = st.selectbox("Player report", order, key=f"rep_{sport}_{gid}_{period or 'FG'}", label_visibility="collapsed",
+                      format_func=lambda k: f"📋  {names.get(k, 'Player')}")  # never show a raw id key
     if pk not in by_k:  # e.g. switched market: no line for that player here -> this market's top pick
         note(f"No {mlabels[m]} line for {names.get(pk, 'that player')} — showing the top {mlabels[m]} pick.")
         pk = next(iter(by_k))

@@ -206,6 +206,8 @@ streamlit run app.py
     * PrizePicks-only 1Q and 1H lines are shrunk toward 50/50 (35/65) and labelled "PP only".
     * Implied lines are never a BET.
   * **Tracking:** tracked 1Q / 1H picks store their period. Grading uses only Q1 or Q1+Q2 stats from the play-by-play, never full-game totals, and `clv_cron.py` snapshots the 1Q line as the close.
+  * **Card filters:** 1Q / 1H cards need at least 3 games of the player's own period history and at least 3 projected minutes (6 for 1H), so cameos and just-arrived players are dropped. Players without a real line are hidden behind a "Show players without a real line" toggle; if a game has no real lines at all, the implied leans are shown with a note.
+  * **`tools/ui_check.py`:** a headless smoke test of Full / 1H / 1Q. It fails if any dropdown shows a raw `game|player|period` key, a period card has fewer than 3 games of history, an Implied card is a BET, or the app raises.
   * **`tools/bias_check.py`** now also reports the 1Q / 1H backtest, the model against ESPN's live 1Q milestones, the sim spread ratios, and grades any milestone whose 1st quarter is already over.
 * **Load speed:**
   * **Defaults:** Player Props opens on the next game, and ⭐ All games is one tap away. Play-by-play splits load only when switched on. In ⭐ All games 1Q/1H mode, games with no period lines posted skip the play-by-play.
