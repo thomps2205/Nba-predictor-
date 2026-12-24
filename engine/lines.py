@@ -227,13 +227,49 @@ def espn_props(lg: League, event_id: str) -> dict:
             continue
         over = _american(cur.get("over") or odds.get("over"))
         under = _american(cur.get("under") or odds.get("under"))
-        out.setdefault((f"id:{aid}", mk), (line, "ESPN odds", over, under))
+        price = _american(odds.get("american"))  # ESPN lists the over item, then the under item, each with a price
+        key = (f"id:{aid}", mk)
+        prev = out.get(key)
+        if prev is None:
+            op = num(((it.get("open") or {}).get("target") or {}).get("value"), default=float("nan"))
+            out[key] = (line, "ESPN odds", over if over is not None else price, under, op if op == op else None)
+        elif prev[0] == line and prev[3] is None and under is None and price is not None:
+            out[key] = (prev[0], prev[1], prev[2], price, prev[4])  # 2nd item at the same line = the under price
     return out
 
 
+DFS_SOURCES = ("PrizePicks", "Underdog")
+# PrizePicks per-leg break-even by slip type (payouts: 2-pick Power 3x, 3-pick Power 6x, 4-pick Power 10x,
+# 5-pick Flex 10x/2x/0.4x, 6-pick Flex 25x/2x/0.4x)
+PP_SLIPS = {"5-pick Flex": 0.5425, "6-pick Flex": 0.5421, "2-pick Power": 0.5774, "3-pick Power": 0.5503,
+            "4-pick Power": 0.5623}
+
+
+def _fuzzy(book: dict, name: str, m: str, sources=None):
+    """Same last name + first initial, if exactly one board entry fits (Nic / Nicolas, RayJ / Ray J...)."""
+    parts = norm_name(name).split()
+    if not parts:
+        return None
+    last, first = parts[-1], parts[0][:1]
+    hits = [v for (k, mm), v in book.items()
+            if mm == m and isinstance(k, str) and not k.startswith("id:") and isinstance(v, tuple)
+            and (sources is None or v[1] in sources)
+            and k.split() and (k.split()[-1] == last or k.replace(" ", "").endswith(last)) and k[:1] == first]
+    return hits[0] if len(hits) == 1 else None
+
+
 def lookup(book: dict, athlete_id: str, name: str, m: str):
-    """Line for a player/market: ESPN (by athlete id, with prices) first, then PrizePicks / Underdog by name."""
-    return book.get((f"id:{athlete_id}", m)) or book.get((norm_name(name), m))
+    """Line for a player/market: ESPN (by athlete id, with prices) first, then by name (sportsbooks via The Odds
+    API, PrizePicks / Underdog), then a unique last-name + first-initial match."""
+    return book.get((f"id:{athlete_id}", m)) or book.get((norm_name(name), m)) or _fuzzy(book, name, m)
+
+
+def dfs_lookup(dfs: dict, name: str, m: str):
+    """The PrizePicks / Underdog line for a player (exact normalized name, else unique fuzzy match)."""
+    v = dfs.get((norm_name(name), m))
+    if v and v[1] in DFS_SOURCES:
+        return v
+    return _fuzzy(dfs, name, m, DFS_SOURCES)
 
 
 # --------------------------------------------------------------------------

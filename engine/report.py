@@ -127,6 +127,16 @@ letter-spacing:.04em}
 .sim-line{position:absolute;top:-4px;bottom:0;border-left:1.5px dashed rgba(255,255,255,.7)}
 .sim-axis{display:flex;justify-content:space-between;font-size:.58rem;color:var(--muted);margin-top:2px}
 .sim-foot{font-size:.62rem;color:var(--muted);margin-top:5px;line-height:1.35}
+.pk .nm small{color:var(--muted);font-weight:600;font-size:.66rem;margin-left:6px}
+.pk .rec .pj{color:var(--muted);font-weight:600}
+.pk .rec2{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:3px}
+.pk .rec2 .srcchip{margin-left:0}
+.pk .ctx{color:var(--muted);font-size:.64rem;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk .ed{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-family:inherit}
+.pk .ed .edv{font-size:.8rem;font-weight:800}
+.pk .ed .ev{font-size:.64rem;font-weight:800;padding:1px 5px;border-radius:5px;white-space:nowrap}
+.pk .ed .ev.pos{background:var(--green-bg);color:var(--green)}.pk .ed .ev.amb{background:var(--amber-bg);color:var(--amber)}
+.pk .ed .ev.neg{background:var(--red-bg);color:var(--red)}.pk .ed .ev.mut{background:var(--card2);color:var(--muted)}
 .srcchip{font-size:.58rem;font-weight:900;padding:1px 5px;border-radius:5px;margin-left:4px;letter-spacing:.03em}
 .srcchip.pp{background:#7c3aed;color:#fff}.srcchip.ud{background:#facc15;color:#111}
 .srcchip.bk{background:var(--blue-bg);color:var(--blue)}.srcchip.est{background:var(--card2);color:var(--muted)}
@@ -171,12 +181,15 @@ def confidence(r: dict, m: str, info: dict) -> int:
 
 
 def pick_row(r: dict, m: str, label: str, info: dict, conf: int) -> str:
+    """One pick: player, side + line + projection, verdict, line source with price, edge in units and EV%, and a
+    context strip (projected minutes, recent hit rate at the line, back-to-back, spread)."""
     line = info["line"]
-    over = r[f"P_{m}"] > line
-    edge = r[f"P_{m}"] - line
+    proj = r[f"P_{m}"]
+    over = proj > line
+    edge = proj - line
     src = info.get("src", "")
     pp = src in ("PrizePicks", "Underdog")
-    side = ("More" if over else "Less") if pp else ("Over" if over else "Under")
+    side = ("More" if over else "Less") if pp else ("O" if over else "U")
     vb = info["verdict"]["verdict"]
     cls, ic = {"BET": ("bet", "🟢"), "NO LINE": ("noline", "⚪")}.get(vb, ("pass", "🟡"))
     pill = f'<span class="vpill {cls} sm">{ic} {vb}</span>'
@@ -186,10 +199,29 @@ def pick_row(r: dict, m: str, label: str, info: dict, conf: int) -> str:
         up = mv["delta"] > 0
         res += (f'<span class="mvchip {"up" if up else "dn"}">{"▲" if up else "▼"}{abs(mv["delta"]):g}'
                 f'{"🔥" if mv.get("steam") else ""}</span>')
+    unit = {"PTS": "pts", "REB": "reb", "AST": "ast", "PRA": "PRA", "PASS": "yds", "RUSH": "yds", "REC": "yds",
+            "RECS": "rec", "G": "G", "A": "A", "SOG": "SOG"}.get(m, "")
+    small = abs(edge) < 1 and m in ("G", "A", "SOG", "RECS")
+    ev = info.get("ev")
+    ev_html = (f'<span class="ev {"pos" if ev >= 0.03 else "amb" if ev >= 0 else "neg"}">{ev * 100:+.1f}% EV</span>'
+               if ev is not None and info.get("posted") else '<span class="ev mut">no line</span>')
+    price = info.get("price_txt") or ""
+    dfs = info.get("dfs_line")
+    dfs_txt = (f'<span class="srcchip pp">PP {dfs:g}</span>' if dfs is not None and not pp else "")
+    game = ""
+    g = r.get("_game")
+    if g and r.get("_all"):
+        game = f' · {g["away"]["abbr"]}@{g["home"]["abbr"]}'
+    ctx = info.get("ctx", "")
     return (f'<div class="pk">{_shot(r["Headshot"], r["Player"], "shot")}<div class="mid">'
-            f'<div class="nm">{esc(r["Player"])}</div><div class="rec"><b class="{"pos" if over else "neg"}">{side}</b> '
-            f'{line:g} {esc(label)} {pill} {res}{_src_chip(src)}</div></div>'
-            f'<div class="ed {"pos" if vb == "BET" else "amb" if vb == "PASS" else "mut"}">+{abs(edge):.1f} edge</div>'
+            f'<div class="nm">{esc(r["Player"])}<small>{esc(r.get("Team", ""))}{esc(game)}</small></div>'
+            f'<div class="rec"><b class="{"pos" if over else "neg"}">{side}</b> {line:g} {esc(label)} · '
+            f'<span class="pj">Proj {proj:.1f}</span></div>'
+            f'<div class="rec2">{pill}<span class="srcchip {"pp" if pp else "bk" if info.get("posted") else "est"}">'
+            f'{esc(price)}</span>{dfs_txt}{res}</div>'
+            + (f'<div class="ctx">{esc(ctx)}</div>' if ctx else "")
+            + f'</div><div class="ed {"pos" if vb == "BET" else "amb" if vb == "PASS" else "mut"}">'
+            f'<span class="edv">{edge:+.{1 if not small else 2}f} {unit}</span>{ev_html}</div>'
             f'{ring(conf, True)}</div>')
 
 

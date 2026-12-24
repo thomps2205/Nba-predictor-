@@ -49,6 +49,9 @@ def record(lg_key: str, gid: str, entries: dict) -> None:
         up = val[2] if len(val) > 2 else None
         src = val[3] if len(val) > 3 else ""
         pts = hist.setdefault(key, [])
+        opened = val[4] if len(val) > 4 else None
+        if not pts and opened is not None and float(opened) != line:  # the book's opening line, if it moved since
+            pts.append([now - 1, float(opened), None, None, "open"])
         last = pts[-1] if pts else None
         if last and last[1] == line and last[2] == op and last[3] == up and now - last[0] < REFRESH_SECS:
             continue

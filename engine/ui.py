@@ -28,18 +28,25 @@ font-weight:700 !important}
 .st-key-topbar [data-testid="stColumn"]:last-child{display:flex;align-items:center}
 .st-key-topbar [data-testid="stColumn"]:last-child>div{width:100%}
 .stApp{background:var(--bg)}
-.block-container{padding:4.2rem .8rem 3rem;max-width:760px}
-/* keep the sport switcher reachable below Streamlit's toolbar */
-.stMainBlockContainer{padding-top:4.2rem}
-#MainMenu,footer{visibility:hidden}
+.block-container{padding:1rem .8rem 90px;max-width:760px}
+/* hide Streamlit's own header / toolbar (Fork, GitHub, menu) and footer; leave room for bottom overlays */
+[data-testid="stHeader"],[data-testid="stToolbar"],[data-testid="stDecoration"],.stAppDeployButton,
+#MainMenu,footer{display:none!important}
+.stMainBlockContainer{padding-top:1rem;padding-bottom:90px}
 h1,h2,h3{letter-spacing:-.01em}
 .hero{display:flex;justify-content:space-between;align-items:flex-end;margin:.2rem 0 .8rem}
 .brand{font-size:1.45rem;font-weight:800;color:var(--text)}
 .brand span{color:var(--green)}
 .hero-sub{color:var(--muted);font-size:.82rem;text-align:right;line-height:1.3}
+.stTabs{padding-top:4px}
+.st-key-pk_head [data-testid="stHorizontalBlock"]{flex-wrap:nowrap!important;gap:6px}
+.st-key-pk_head [data-testid="stColumn"]{min-width:0!important;width:auto!important;flex:1 1 auto!important}
+.st-key-pk_head [data-testid="stColumn"]:last-child{flex:0 0 auto!important}
+.st-key-pk_head button{padding:2px 10px;min-height:0}
 .stTabs [data-baseweb="tab-list"]{gap:4px;background:var(--card);border:1px solid var(--line);
-border-radius:14px;padding:4px}
-.stTabs [data-baseweb="tab"]{flex:1;justify-content:center;border-radius:10px;padding:.55rem .2rem;
+border-radius:14px;padding:4px;overflow-y:visible}
+.stTabs [data-baseweb="tab"]{flex:1 0 auto;justify-content:center;border-radius:10px;padding:.6rem .55rem;
+min-height:2.6rem;
 color:var(--muted);font-weight:600;height:auto}
 .stTabs [data-baseweb="tab"] p{font-size:.86rem}
 .stTabs [aria-selected="true"]{background:var(--card2);color:var(--text)}

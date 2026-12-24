@@ -178,6 +178,16 @@ streamlit run app.py
     62–85% model probability (higher means the price is too short) and a ≥ 60% last-10 hit rate.
   * Props without a PrizePicks / Underdog line use an estimated line (last-10 average), marked "est. line".
 * **Injuries** (NBA, NFL, NHL) shows ESPN's report for every team on the slate.
+* **Player Props layout and pick quality:**
+  * **Layout:** only the game and stat pickers stay on screen. The team filter, alt-line slider (one row, from −3 to +3 tiers), PrizePicks toggle and board loader sit in one "⚙️ Filters & books" panel, which shows any active filters in its title. The line explainer moved into an ℹ️ popover. Streamlit's own header and footer are hidden, with room left at the bottom for overlays.
+  * **Cards:** each card shows the side and line beside the projection ("O 13.5 Points · Proj 18.5"), where the line came from and its price ("ESPN −104", "PP Std", "Implied"), the edge in units and as expected value ("+5.0 pts · +14.0% EV"), and a context strip (projected minutes · L10 hits at the line · B2B · spread, with ⚠️ at 10+ points of blowout risk).
+  * **⭐ All games · top +EV:** the first entry in the game picker ranks the slate's 25 best +EV picks on real lines.
+  * **Guards:**
+    * An implied or model line is never a BET, since you can't bet a made-up number.
+    * A BET needs at least +3% EV, using a hit chance blended 35% from the 10k-sim model and 65% from the market's no-vig price.
+    * A projection more than one L10 standard deviation from a real line is flagged as probable model error and shown as a lean only.
+  * **PrizePicks:** lines are priced at your slip type's per-leg break-even, set in Settings: 5-pick Flex 54.25%, 6-pick Flex 54.21%, 2-pick Power 57.74%, 3-pick Power 55.03%, 4-pick Power 56.23%.
+  * **ESPN prices:** the app now reads ESPN's over and under prices and opening lines, so line movement starts from the book's own opener.
 * **PrizePicks lines:** PrizePicks puts its API behind bot protection, so requests from servers (including Streamlit Cloud) get a captcha. The app requests the board directly with built-in league IDs (NBA 7, NHL 8, NFL 9, CBB 20). When that's blocked, there are two ways in:
   * "📋 Load PrizePicks lines" in Player Props: open the /projections link on your phone, copy the page and paste it, or upload the saved file. The lines stay loaded for 12 hours.
   * An ODDS_API_KEY: the app requests The Odds API's `us_dfs` region, which carries PrizePicks and Underdog.

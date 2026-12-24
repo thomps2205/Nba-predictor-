@@ -15,6 +15,7 @@ import importlib
 import json
 import math
 import os
+import re
 import time
 from datetime import date, datetime, timedelta
 
@@ -180,6 +181,9 @@ with st.expander("⚙️  Settings", expanded=False):
         sel_date = st.date_input("Week containing" if sport == "NFL" else "Slate date (ET)", value=today_et,
                                  key=f"date_{sport}")
     q_sit = st.slider("Chance a Questionable / Day-to-Day player sits", 0.0, 1.0, 0.5, 0.05, key="q_sit")
+    pp_slip = st.selectbox("PrizePicks slip type (sets the break-even each leg must beat)",
+                           list(linesmod.PP_SLIPS), key="pp_slip",
+                           format_func=lambda k: f"{k} · {linesmod.PP_SLIPS[k] * 100:.1f}% per leg")
     if st.button("🔄 Refresh all data", width="stretch"):
         clear_disk_cache()
         st.cache_data.clear()
@@ -787,7 +791,8 @@ def pp_loader(lg_: League) -> None:
     ids = linesmod.PP_LEAGUE_IDS.get(lg_.key)
     url = (f"https://api.prizepicks.com/projections?league_id={ids[0]}&per_page=250&single_stat=true"
            if ids else "https://api.prizepicks.com/projections")
-    with st.expander(f"📋 Load PrizePicks lines{f' · {len(have)} loaded' if have else ''}"):
+    with st.container():
+        st.markdown(f"**📋 PrizePicks board{f' · {len(have)} lines loaded' if have else ''}**")
         st.markdown(f"PrizePicks blocks requests from servers, so load the board from your phone: open "
                     f"[this link]({url}) in your browser, then **select all → copy** and paste it below "
                     f"(or save the page and upload the file). Lines stay loaded for 12 hours.")
@@ -877,6 +882,8 @@ def prop_line_info(r: dict, m: str, label: str, kind: str, book: tuple | None, t
             why += " — price too short" if p_over > decide.ALT_MAX_P else " — not enough cushion"
         v = decide.verdict(bet, why, f"Over {line:g} {label}", p_over)
         shown = f"Alt {line - main:+g}"
+    if not posted and v.get("verdict") == "BET":  # never BET a synthetic (implied / model) number
+        v = {**v, "verdict": "PASS", "lean": True, "reason": f"Lean only — implied line, nothing to bet · {v['reason']}"}
     return {"main": main, "line": line, "label": shown, "posted": posted, "verdict": v, "ladder": ladder,
             "src": src}
 
@@ -1690,7 +1697,8 @@ def game_book(g: dict) -> tuple[dict, dict]:
     book = {**cached_lines(lg.key, bucket(5)), **oa, **cached_espn_props(lg.key, g["id"], bucket(5))}
     if g.get("state") == "pre":
         try:
-            entries = {f"{m}|{k}": (v[0], v[2] if len(v) > 2 else None, v[3] if len(v) > 3 else None, v[1])
+            entries = {f"{m}|{k}": (v[0], v[2] if len(v) > 2 else None, v[3] if len(v) > 3 else None, v[1],
+                                    v[4] if len(v) > 4 else None)
                        for (k, m), v in book.items() if isinstance(v, tuple)}
             for (name, m), per in books.items():
                 for title, d in per.items():
@@ -1973,116 +1981,243 @@ def player_dialog(pid: str, gid: str, m0: str, ctx: dict) -> None:
           'that stat.</div></div>')
 
 
+EV_GATE = 0.03  # a BET must be at least +3% expected value at its price / break-even
+MODEL_W = 0.35  # calibrated hit chance = 35% model (10k sims) + 65% the market's no-vig price
+GAP_SD = 1.0    # projection more than 1 SD (player's last 10) from a real line = likely model error, not value
+ALL_GAMES = "__all__"
+ALL_TOP = 25
+
+
+def _am_to_dec(am) -> float | None:
+    if am is None or am != am or am == 0:
+        return None
+    return 1 + (am / 100 if am > 0 else 100 / -am)
+
+
+def _be_american(p: float) -> float:
+    return -100 * p / (1 - p) if p >= 0.5 else 100 * (1 - p) / p
+
+
+def build_recs(g: dict, df, book: dict, dfs: dict, m: str, label: str, tier: int, use_pp: bool) -> list[dict]:
+    """Pick-list rows for one game: line (sportsbook / PrizePicks / implied), BET/PASS with the implied-line and
+    EV guards, EV%, the line's source and price, and the minutes / hit-rate / B2B / spread context strip."""
+    kind = lg.kind
+    be_pp = linesmod.PP_SLIPS.get(st.session_state.get("pp_slip", "5-pick Flex"), 0.5425)
+    sp_home = (g.get("odds") or {}).get("spread_home")
+    out = []
+    for r in df.to_dict("records"):
+        dfs_line = linesmod.dfs_lookup(dfs, r["Player"], m)
+        line_t = dfs_line if (use_pp and dfs_line) else linesmod.lookup(book, r["Id"], r["Player"], m)
+        if line_t and line_t[1] in linesmod.DFS_SOURCES:  # DFS: no American odds -> price at the slip break-even
+            am = _be_american(be_pp)
+            line_t = (line_t[0], line_t[1], am, am)
+        info = prop_line_info(r, m, label, kind, line_t, tier)
+        v = info["verdict"]
+        p_model = v.get("p")
+        over = r[f"P_{m}"] > info["line"]
+        price = (line_t[2] if over else line_t[3]) if line_t and len(line_t) > 3 else None
+        dec = _am_to_dec(price) if price is not None else (1 / be_pp if info["src"] in linesmod.DFS_SOURCES else 1.909)
+        # market's no-vig chance for this side (both prices posted), else a fair 50/50 line
+        po, pu = (_am_to_dec(line_t[2]) if line_t and len(line_t) > 3 else None,
+                  _am_to_dec(line_t[3]) if line_t and len(line_t) > 3 else None)
+        if po and pu and info["src"] not in linesmod.DFS_SOURCES:
+            q_over = (1 / po) / (1 / po + 1 / pu)
+            p_mkt = q_over if over else 1 - q_over
+        else:
+            p_mkt = 0.5
+        p_hit = None if p_model is None else MODEL_W * p_model + (1 - MODEL_W) * p_mkt
+        info["p_model"], info["p_mkt"], info["p_cal"] = p_model, p_mkt, p_hit
+        info["ev"] = (p_hit * dec - 1) if p_hit is not None and dec else None
+        hist_ = r.get(f"V10_{m}") or []
+        sd_ = float(np.std(hist_)) if len(hist_) >= 4 else 0.0
+        gap = r[f"P_{m}"] - info["line"]
+        info["gap_flag"] = bool(info["posted"] and sd_ > 0 and abs(gap) > GAP_SD * max(sd_, 1.0) and tier == 0)
+        if info["gap_flag"] and v["verdict"] == "BET":
+            v.update(verdict="PASS", lean=True,
+                     reason=(f"Model far from the market ({gap:+.1f} vs a {sd_:.1f} typical swing) — likely a "
+                             f"minutes / injury read the books don't share; check news · lean only"))
+        if not info["posted"] and v["verdict"] == "BET":  # can't wager a synthetic number
+            v.update(verdict="PASS", lean=True, reason=f"Lean only — implied line, nothing to bet · {v['reason']}")
+        elif v["verdict"] == "BET" and info["ev"] is not None and info["ev"] < EV_GATE and tier == 0:
+            v.update(verdict="PASS", lean=True,
+                     reason=f"{info['ev'] * 100:+.1f}% EV — under the +{EV_GATE * 100:.0f}% gate · {v['reason']}")
+        src = info["src"]
+        if src in linesmod.DFS_SOURCES:
+            info["price_txt"] = f"{'PP' if src == 'PrizePicks' else 'UD'} Std"
+        elif info["posted"]:
+            info["price_txt"] = ("Book" if src != "ESPN odds" else "ESPN") + (f" {price:+.0f}" if price is not None else "")
+        else:
+            info["price_txt"] = "Implied"
+        info["dfs_line"] = dfs_line[0] if dfs_line else None
+        hist = r.get(f"V10_{m}") or []
+        hits = sum((x > info["line"]) if over else (x < info["line"]) for x in hist)
+        ctx = []
+        mins = re.search(r"(\d+) min", str(r.get("Info", "")))
+        if mins:
+            ctx.append(f"{mins.group(1)} min")
+        if hist:
+            ctx.append(f"L{len(hist)} {hits}/{len(hist)}")
+        if r.get("B2BTonight"):
+            ctx.append("B2B")
+        if sp_home is not None:
+            sp = sp_home if r.get("Home") else -sp_home
+            ctx.append(f"Spr {sp:+g}{' ⚠️' if abs(sp) >= 10 else ''}")
+        info["ctx"] = " · ".join(ctx)
+        r["_info"] = info
+        r["_move"] = prop_move(g["id"], r["Id"], r["Player"], m)
+        r["_e"] = abs(r[f"P_{m}"] - info["line"])
+        r["_game"] = g
+        r["_k"] = f'{g["id"]}|{r["Id"]}'
+        r["_conf"] = report.confidence(r, m, info)
+        out.append(r)
+    return out
+
+
 @st.fragment
 def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
-    """Fragment: switching game / market / team re-renders only this block."""
+    """Fragment: switching game / market / filters re-renders only this block."""
     kind = lg.kind
     playable = [g for g in games if g["id"] in slate["projections"]]
     if not playable:
         empty_card("Player props need team projections, which aren't available for these games yet.")
         return
-    labels = {g["id"]: f'{g["away"]["abbr"]} @ {g["home"]["abbr"]}'
-              + (f'  ·  {g["tip"]:%a %-I:%M %p}' if g["tip"] is not None else "") for g in playable}
+    upcoming = [g for g in playable if g["state"] == "pre"]
+    labels = {}
+    if len(playable) > 1:
+        labels[ALL_GAMES] = f"⭐ All games · top +EV ({len(upcoming or playable)})"
+    labels.update({g["id"]: f'{g["away"]["abbr"]} @ {g["home"]["abbr"]}'
+                   + (f'  ·  {g["tip"]:%a %-I:%M %p}' if g["tip"] is not None else "") for g in playable})
     gid = st.selectbox("Game", list(labels), format_func=labels.get, key=f"prop_game_{sport}",
                        label_visibility="collapsed")
-    g = next(x for x in playable if x["id"] == gid)
-
-    prefetch_players(lg, g)
-    others = [x for x in playable if x["id"] != gid and x["state"] != "post"]
-    warm_in_background(f"players|{lg.key}|{sel_date}|{bucket(30)}",
-                       [lambda x=x: _player_jobs(lg, x) for x in others])
-
-    df = compute_props(lg.key, gid, float(q_sit), bucket(), g, slate["projections"][gid], slate["profiles"],
-                       slate["base"], slate["b2b"], inj)
-    all_players = df[["Id", "Player", "Team"]].to_dict("records") if not df.empty else []
-    with st.spinner("Checking sportsbook lines and news…"):
-        book, books = game_book(g)
-        arts = cached_news(lg.key, (g["away"]["id"], g["home"]["id"]), bucket(5))
     markets = propmod.MARKETS[kind]
     mlabels = dict(markets)
     m = st.segmented_control("Market", [k for k, _ in markets], default=markets[0][0], key=f"mkt_{sport}",
                              format_func=lambda k: mlabels[k], label_visibility="collapsed",
                              width="stretch") or markets[0][0]
-    side = st.segmented_control("Team", ["Both", g["away"]["abbr"], g["home"]["abbr"]], default="Both",
-                                key=f"side_{sport}_{gid}", label_visibility="collapsed", width="stretch") or "Both"
+    all_mode = gid == ALL_GAMES
+    chosen = (upcoming or playable) if all_mode else [next(x for x in playable if x["id"] == gid)]
+
+    # ---- everything else lives in one compact panel
     steps = decide.ALT_STEPS.get((kind, m), (1, 2, 3))
-    tier_lbl = {t: ("Main line" if t == 0 else f"Alt {'+' if t > 0 else '−'}{steps[abs(t) - 1]:g}")
-                for t in (-3, -2, -1, 0, 1, 2, 3)}
+    tier_lbl = {t: ("Main" if t == 0 else f"{'+' if t > 0 else '−'}{steps[abs(t) - 1]:g}") for t in (-3, -2, -1, 0, 1, 2, 3)}
     up_only = (kind, m) in decide.LADDER_UP_ONLY
-    tier = st.segmented_control("Alt line", list(tier_lbl), default=0, key=f"tier_{sport}",
-                                format_func=tier_lbl.get, label_visibility="collapsed", width="stretch")
-    tier = 0 if tier is None else tier
+    n_loaded = len(linesmod.manual_pp(lg))
+    st_side = st.session_state.get(f"side_{sport}_{gid}", "Both")
+    st_tier = st.session_state.get(f"tier_{sport}", 0)
+    st_pp = st.session_state.get(f"pp_only_{sport}", False)
+    chips = [c for c in (f"Team {st_side}" if st_side and st_side != "Both" else "",
+                         f"Alt {tier_lbl.get(st_tier, '')}" if st_tier else "",
+                         "PrizePicks lines" if st_pp else "", f"PP {n_loaded} loaded" if n_loaded else "") if c]
+    with st.expander("⚙️ Filters & books" + (f" · {' · '.join(chips)}" if chips else "")):
+        if not all_mode:
+            g0 = chosen[0]
+            st.segmented_control("Team", ["Both", g0["away"]["abbr"], g0["home"]["abbr"]], default="Both",
+                                 key=f"side_{sport}_{gid}", label_visibility="collapsed", width="stretch")
+        st.select_slider("Alt line", options=list(tier_lbl), value=0, key=f"tier_{sport}",
+                         format_func=lambda t: tier_lbl[t])
+        st.toggle("Judge picks on PrizePicks lines (More / Less) when the player has one", key=f"pp_only_{sport}")
+        pp_loader(lg)
+    side = st.session_state.get(f"side_{sport}_{gid}", "Both") or "Both"
+    tier = st.session_state.get(f"tier_{sport}", 0) or 0
+    use_pp = bool(st.session_state.get(f"pp_only_{sport}", False))
     if up_only and tier < 0:  # goals / assists / points ladders start at 0.5
-        note(f"{mlabels[m]} lines start at 0.5, so only the + alt tiers apply — showing the main line.")
         tier = 0
-    n_book = sum(1 for k in book if k[1] == m)
-    note((f"{n_book} real {mlabels[m]} lines found (ESPN sportsbook feed, The Odds API, PrizePicks / Underdog). "
-          if n_book else "No sportsbook or DFS lines posted for this game yet. ")
-         + "Players without one get an implied line: last-5 / last-10 average × the opponent's defense for that "
-           "stat, rounded to .5. Every card is judged 🟢 BET / 🟡 PASS on projection vs. line"
-         + ("" if _odds_api_key() else " · add an ODDS_API_KEY in Streamlit secrets for real sportsbook lines")
-         + ".")
-    pp_loader(lg)
-    if df.empty:
-        empty_card("No players with recent game logs for this matchup yet.")
+
+    # ---- data for the chosen game(s)
+    for g in chosen:
+        prefetch_players(lg, g)
+    if not all_mode:
+        others = [x for x in playable if x["id"] != gid and x["state"] != "post"]
+        warm_in_background(f"players|{lg.key}|{sel_date}|{bucket(30)}",
+                           [lambda x=x: _player_jobs(lg, x) for x in others])
+    dfs = cached_lines(lg.key, bucket(5))
+    recs, all_players, books_by_g, n_book, n_dfs = [], [], {}, 0, 0
+    with st.spinner("Checking sportsbook lines and news…"):
+        for g in chosen:
+            df = compute_props(lg.key, g["id"], float(q_sit), bucket(), g, slate["projections"][g["id"]],
+                               slate["profiles"], slate["base"], slate["b2b"], inj)
+            if df.empty:
+                continue
+            all_players += [{**x, "_k": f'{g["id"]}|{x["Id"]}'} for x in df[["Id", "Player", "Team"]].to_dict("records")]
+            book, books = game_book(g)
+            books_by_g[g["id"]] = books
+            if side != "Both" and not all_mode:
+                df = df[df["Team"] == side]
+            floor = propmod.MIN_AVG.get(kind, {}).get(m)
+            if floor is not None:
+                df = df[df[f"A5_{m}"].fillna(0).ge(floor) | df[f"P_{m}"].ge(floor)]
+            rows_g = build_recs(g, df, book, dfs, m, mlabels[m], tier, use_pp)
+            n_book += sum(1 for r in rows_g if r["_info"]["posted"])
+            n_dfs += sum(1 for r in rows_g if r["_info"].get("dfs_line") is not None)
+            if g["state"] == "post":
+                box = grade.box_stats(lg, g["id"])
+                for r in rows_g:
+                    act = grade.actual_value(kind, m, box.get(str(r["Id"])))
+                    sd = "Over" if r[f"P_{m}"] > r["_info"]["line"] else "Under"
+                    r["_actual"], r["_result"] = act, grade.result(sd, r["_info"]["line"], act)
+            recs += rows_g
+        arts = cached_news(lg.key, tuple({t["id"] for g in chosen for t in (g["away"], g["home"])}), bucket(5))
+    if not recs:
+        empty_card("No players qualify for this market yet.")
         return
-    if side != "Both":
-        df = df[df["Team"] == side]
-    floor = propmod.MIN_AVG.get(kind, {}).get(m)
-    if floor is not None:
-        df = df[df[f"A5_{m}"].fillna(0).ge(floor) | df[f"P_{m}"].ge(floor)]
-    if df.empty:
-        empty_card("No players qualify for this market.")
-        return
-    recs = df.to_dict("records")
-    for r in recs:
-        r["_info"] = prop_line_info(r, m, mlabels[m], kind, linesmod.lookup(book, r["Id"], r["Player"], m), tier)
-        r["_move"] = prop_move(gid, r["Id"], r["Player"], m)
-        r["_e"] = abs(r[f"P_{m}"] - r["_info"]["line"])
-    # BET cards first, then posted lines, then biggest edges
-    box = grade.box_stats(lg, gid) if g["state"] == "post" else {}
-    for r in recs:
-        r["_conf"] = report.confidence(r, m, r["_info"])
-        if box:
-            act = grade.actual_value(kind, m, box.get(str(r["Id"])))
-            side = "Over" if r[f"P_{m}"] > r["_info"]["line"] else "Under"
-            r["_actual"], r["_result"] = act, grade.result(side, r["_info"]["line"], act)
-    n_pp = sum(1 for r in recs if r["_info"].get("src") == "PrizePicks")
-    if n_pp:
-        pp_only = st.toggle(f"Only PrizePicks lines ({n_pp} of {len(recs)} players here)", key=f"pp_only_{sport}")
-        if pp_only:
-            recs = [r for r in recs if r["_info"].get("src") == "PrizePicks"]
-    elif linesmod.manual_pp(lg):
-        note(f"No PrizePicks {mlabels[m]} lines for this game in the board you loaded — switch games or markets "
-             "(or ESPN already has a real sportsbook line for these players).")
     rank = {"BET": 0, "PASS": 1, "NO LINE": 2}
-    recs.sort(key=lambda r: (rank.get(r["_info"]["verdict"]["verdict"], 3),
-                             not r["_info"]["verdict"].get("lean", True), -r["_conf"], -r["_e"]))
+    if all_mode:  # best expected value first, real lines only
+        recs = [r for r in recs if r["_info"]["posted"]]
+        recs.sort(key=lambda r: (rank.get(r["_info"]["verdict"]["verdict"], 3), -(r["_info"].get("ev") or -9)))
+        recs = recs[:ALL_TOP]
+        for r in recs:
+            r["_all"] = True
+        if not recs:
+            empty_card("No real sportsbook or PrizePicks lines posted on the slate yet.")
+            return
+    else:
+        recs.sort(key=lambda r: (rank.get(r["_info"]["verdict"]["verdict"], 3),
+                                 not r["_info"]["verdict"].get("lean", True), -r["_conf"], -r["_e"]))
     cnt = {k: sum(r["_info"]["verdict"]["verdict"] == k for r in recs) for k in rank}
-    H(f'<div class="note"><b>{cnt["BET"]}</b> BET · <b>{cnt["PASS"]}</b> PASS'
-      + (f' · <b>{cnt["NO LINE"]}</b> too few games' if cnt["NO LINE"] else "") + f' on {esc(mlabels[m])}'
-      + (f" at {esc(tier_lbl[tier])}" if tier else "") + " · tap a player below for the full report</div>")
+    with st.container(key="pk_head"):
+      c1, c2 = st.columns([6, 1], vertical_alignment="center")
+      with c1:
+        H(f'<div class="note" style="margin:0"><b>{cnt["BET"]}</b> BET · <b>{cnt["PASS"]}</b> PASS on '
+          f'{esc(mlabels[m])}' + (f" · Alt {esc(tier_lbl[tier])}" if tier else "")
+          + (f' · top {len(recs)} on the slate' if all_mode else f' · {n_book} real lines')
+          + (f' · PP for {n_dfs}' if n_dfs else "") + '</div>')
+      with c2:
+        with st.popover("ℹ️", width="content"):
+            st.markdown(
+                "**How lines work**\n\n"
+                "- **ESPN / Book**: a real sportsbook line with its price (ESPN's feed, or The Odds API).\n"
+                "- **PP / UD Std**: a PrizePicks / Underdog standard line, priced at your slip's break-even "
+                f"({st.session_state.get('pp_slip', '5-pick Flex')}: "
+                f"{linesmod.PP_SLIPS.get(st.session_state.get('pp_slip', '5-pick Flex'), 0.5425) * 100:.1f}% per leg).\n"
+                "- **Implied**: no line posted — last-5 / last-10 average × the opponent's defense. Shown as a lean, "
+                "never a BET (you can't bet a made-up number).\n"
+                f"- A 🟢 BET needs a real edge **and** at least **+{EV_GATE * 100:.0f}% EV** at the price.\n"
+                "- Hit chances come from 10,000 simulated games.\n\n"
+                + ("" if _odds_api_key() else "Add an `ODDS_API_KEY` in Streamlit secrets for more sportsbook lines "
+                   "(and PrizePicks / Underdog automatically)."))
     H('<div class="pklist">' + "".join(report.pick_row(r, m, mlabels[m], r["_info"], r["_conf"]) for r in recs)
       + "</div>")
-    by_id = {r["Id"]: r for r in recs}
-    names = {x["Id"]: f'{x["Player"]} · {x["Team"]}' for x in all_players}  # stable across markets / filters
-    order = list(by_id) + [i for i in names if i not in by_id]
-    pid = st.selectbox("Player report", order, key=f"rep_{sport}_{gid}", label_visibility="collapsed",
-                       format_func=lambda i: f"📋  {names.get(i, i)}")
-    if pid not in by_id:  # e.g. switched market: the picked player has no line here -> show this market's top pick
-        note(f"No {mlabels[m]} line for {names.get(pid, 'that player')} — showing the top {mlabels[m]} pick.")
-        pid = next(iter(by_id))
-    r = by_id[pid]
+    by_k = {r["_k"]: r for r in recs}
+    names = {x["_k"]: f'{x["Player"]} · {x["Team"]}' for x in all_players}  # stable across markets / filters
+    order = list(by_k) + [k for k in names if k not in by_k]
+    pk = st.selectbox("Player report", order, key=f"rep_{sport}_{gid}", label_visibility="collapsed",
+                      format_func=lambda k: f"📋  {names.get(k, k)}")
+    if pk not in by_k:  # e.g. switched market: no line for that player here -> this market's top pick
+        note(f"No {mlabels[m]} line for {names.get(pk, 'that player')} — showing the top {mlabels[m]} pick.")
+        pk = next(iter(by_k))
+    r = by_k[pk]
+    g = r["_game"]
     H(report.report(SPORT_NAME.get(sport, sport), r, m, mlabels[m], kind, r["_info"], r["_conf"],
                     verdict_html(r["_info"]["verdict"]), alt_drawer(r["_info"], mlabels[m]),
                     news_html(newsmod.for_player(arts, r["Id"], r["Player"]))))
-    H(movement_card(gid, r["Id"], r["Player"], m, mlabels[m], books))
+    H(movement_card(g["id"], r["Id"], r["Player"], m, mlabels[m], books_by_g.get(g["id"], {})))
     try:
         H(pbp_card(g, r["Id"], r["Player"], r["Team"], m))
     except Exception as e:
         NOTES["pbp"] = f"Play-by-play splits unavailable ({type(e).__name__})."
-    H(movers_card(gid, mlabels, {**{f"id:{x['Id']}": x["Player"] for x in all_players},
-                                 **{norm_name(x["Player"]): x["Player"] for x in all_players}}))
+    if not all_mode:
+        H(movers_card(g["id"], mlabels, {**{f"id:{x['Id']}": x["Player"] for x in all_players},
+                                          **{norm_name(x["Player"]): x["Player"] for x in all_players}}))
 
 
 def render_injuries(games: list[dict], inj: list[dict]) -> None:
