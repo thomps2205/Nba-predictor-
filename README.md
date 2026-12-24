@@ -188,6 +188,19 @@ streamlit run app.py
     * A projection more than one L10 standard deviation from a real line is flagged as probable model error and shown as a lean only.
   * **PrizePicks:** lines are priced at your slip type's per-leg break-even, set in Settings: 5-pick Flex 54.25%, 6-pick Flex 54.21%, 2-pick Power 57.74%, 3-pick Power 55.03%, 4-pick Power 56.23%.
   * **ESPN prices:** the app now reads ESPN's over and under prices and opening lines, so line movement starts from the book's own opener.
+* **Projection calibration:**
+  * **The bias:** `tools/bias_check.py` compares every projection with the real ESPN line. On Dec 23 it found points running +2.19 above the line, with 83% of players projected over, while players' own L10 averages matched the line (+0.03).
+  * **The cause:** the injury step handed every team 35–55 extra minutes, because a player's average minutes only counts the games he played.
+  * **The fix:** team minutes are capped at 240 (200 in college), and players' projected points can't add up to more than the team's projected score. After the fix the bias is points −0.27, rebounds +0.03, assists +0.18.
+  * **The sims:** their spread matches players' real swings (ratio 1.01 for points, 1.16 for rebounds and assists).
+* **Market-vs-PrizePicks edge:** when a player has both a priced sportsbook line and a PrizePicks standard line, the sportsbook's no-vig chance is moved onto the PP line using the player's simulated distribution.
+  * **MKT badge:** shown when the market alone beats your slip's break-even.
+  * **🔥 Model+Market badge:** shown when the projection model also agrees.
+  * **Ranking:** these rank in ⭐ All games too. Goblin and demon lines are never ranked.
+  * **Power tiers:** 5-pick Power (54.9%) and 6-pick Power (54.7%) were added.
+* **📌 Pick tracking with ROI and CLV:** "Track this pick" under a player report saves the line, side, price, the model, market and blended hit chances, EV, and tip-off time. Picks are graded from the box score.
+  * **Closing line:** the last line saved before tip-off. "📸 Snapshot closing lines now" saves the current lines on demand.
+  * **"My tracked picks · ROI & CLV":** W-L, ROI per unit, and closing-line value, overall and by EV bucket (3–6%, 6–10%, 10%+, under 3%). CLV is the no-vig chance of your side at your line at the close, minus at log time.
 * **PrizePicks lines:** PrizePicks puts its API behind bot protection, so requests from servers (including Streamlit Cloud) get a captcha. The app requests the board directly with built-in league IDs (NBA 7, NHL 8, NFL 9, CBB 20). When that's blocked, there are two ways in:
   * "📋 Load PrizePicks lines" in Player Props: open the /projections link on your phone, copy the page and paste it, or upload the saved file. The lines stay loaded for 12 hours.
   * An ODDS_API_KEY: the app requests The Odds API's `us_dfs` region, which carries PrizePicks and Underdog.

@@ -103,3 +103,17 @@ def summary(kind: str, m: str, proj: float, hist, line: float | None = None) -> 
         out["over"] = float((s > line).mean())
         out["line"] = line
     return out
+
+
+def market_p_over(kind: str, m: str, hist, book_line: float, q_over: float, target: float) -> float:
+    """Market-only chance the stat beats `target`: shift the player's simulated distribution until it matches
+    the sportsbook's no-vig over price at its own line (q_over at book_line), then read it at `target`
+    (e.g. a PrizePicks line half a point off). No projection model involved."""
+    lo, hi = max(0.05, book_line * 0.3), book_line * 2.5 + 3
+    for _ in range(22):
+        mid = (lo + hi) / 2
+        if p_over(kind, m, mid, hist, book_line) < q_over:
+            lo = mid
+        else:
+            hi = mid
+    return p_over(kind, m, (lo + hi) / 2, hist, target)

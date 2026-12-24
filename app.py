@@ -69,7 +69,7 @@ def _refresh_engine() -> None:
 
 _refresh_engine()
 
-from engine import decide, grade, report, espn, lines as linesmod, news as newsmod, parlays, props as propmod, teams, streaks as streakmod, challenge as chmod, feedback as fbmod, learner as lrn, movement as mvmod, pbp as pbpmod, ufc, ufc_props  # noqa: E402
+from engine import decide, grade, report, espn, lines as linesmod, news as newsmod, parlays, props as propmod, teams, streaks as streakmod, challenge as chmod, feedback as fbmod, learner as lrn, movement as mvmod, pbp as pbpmod, sim as simmod, ufc, ufc_props  # noqa: E402
 from engine.common import ET, NOTES, cache_fresh, clear_disk_cache, fmt_spread, ml_to_prob, norm_name  # noqa: E402
 from engine.espn import LEAGUES, League  # noqa: E402
 from engine.ui import (CSS, H, avatar_html, edge_badge, empty_card, esc, ladder_html,  # noqa: E402
@@ -1998,6 +1998,139 @@ def _be_american(p: float) -> float:
     return -100 * p / (1 - p) if p >= 0.5 else 100 * (1 - p) / p
 
 
+def track_pick_button(r: dict, m: str, label: str, g: dict) -> None:
+    """📌 Save this pick with everything needed for ROI and closing-line value later."""
+    info = r["_info"]
+    if not info.get("posted"):
+        st.caption("Implied line — nothing to track (no real line or price).")
+        return
+    if g.get("state") != "pre":
+        return
+    over = r[f"P_{m}"] > info["line"]
+    side = "over" if over else "under"
+    line = float(info["line"])
+    t = float(math.floor(line) + 1) if over else line
+    key = f"trk_{g['id']}_{r['Id']}_{m}"
+    if st.button(f"📌 Track this pick · {'Over' if over else 'Under'} {line:g} {label}", key=key, width="stretch"):
+        n = fbmod.add([{"sport": lg.key, "gid": g["id"], "pid": r["Id"], "name": r["Player"], "m": m, "label": label,
+                        "side": side, "line": line, "t": t, "price": info.get("price_am"),
+                        "p": round(info["p_cal"], 4) if info.get("p_cal") is not None else None,
+                        "p_model": info.get("p_model"), "p_mkt": info.get("p_mkt"), "ev": info.get("ev"),
+                        "src": info.get("src"), "tier": "props", "game_date": today_et.isoformat(),
+                        "tip_ts": g["tip"].timestamp() if g.get("tip") is not None else None,
+                        "logged_ts": time.time()}], "props", today_et.isoformat())
+        st.toast("Tracked — graded from the box score, CLV from the closing line." if n else "Already tracked.")
+
+
+def _close_point(leg: dict) -> list | None:
+    """Last saved line/price for the leg's player and market before tip-off (line-movement history)."""
+    hist = mvmod.load(leg["sport"], leg["gid"])
+    pts = hist.get(f"{leg['m']}|id:{leg['pid']}") or hist.get(f"{leg['m']}|{norm_name(leg['name'])}") or []
+    tip = leg.get("tip_ts")
+    pre = [p_ for p_ in pts if tip is None or p_[0] <= tip]
+    return pre[-1] if pre else None
+
+
+def leg_clv(leg: dict) -> dict | None:
+    """Closing-line value: the market's no-vig chance of the leg's side at the leg's own line, at the close vs
+    when it was logged (probability points; + = you beat the close), plus the line move in your favour."""
+    cp = _close_point(leg)
+    if not cp or cp[2] is None or cp[3] is None or leg.get("p_mkt") is None:
+        return None
+    do, du = _am_to_dec(cp[2]), _am_to_dec(cp[3])
+    if not do or not du:
+        return None
+    q_over = (1 / do) / (1 / do + 1 / du)
+    kind = LEAGUES[leg["sport"]].kind
+    try:
+        p_over_at_mine = simmod.market_p_over(kind, leg["m"], [], float(cp[1]), q_over, float(leg["line"]))
+    except Exception:
+        return None
+    p_close = p_over_at_mine if leg["side"] == "over" else 1 - p_over_at_mine
+    line_move = (float(cp[1]) - float(leg["line"])) * (1 if leg["side"] == "over" else -1)
+    return {"clv": p_close - float(leg["p_mkt"]), "close_line": float(cp[1]), "line_move": line_move}
+
+
+def clv_panel(games_: list[dict]) -> None:
+    """ROI and CLV of the picks you tracked from Player Props, overall and by EV bucket."""
+    legs = [x for x in fbmod.load() if x.get("source") == "props" and x.get("sport") == lg.key]
+    with st.expander(f"📈 My tracked picks · ROI & CLV ({len(legs)})"):
+        if not legs:
+            st.caption("Tap 📌 Track this pick under a player report. Each pick is graded from the box score, and "
+                       "its closing-line value is read from the last line saved before tip-off.")
+            return
+        pend = [x for x in legs if not x.get("result") and x.get("tip_ts") and time.time() < x["tip_ts"]]
+        if pend and st.button(f"📸 Snapshot closing lines now ({len(pend)} picks before tip)", key="clv_snap",
+                              width="stretch"):
+            for gid_ in {x["gid"] for x in pend}:
+                g_ = next((g for g in games_ if g["id"] == gid_), None)
+                if g_:
+                    game_book(g_)
+            st.toast("Saved the current lines — the last one before tip-off counts as the close.")
+        rows_, tot = [], {}
+        buckets = (("3–6% EV", 0.03, 0.06), ("6–10% EV", 0.06, 0.10), ("10%+ EV", 0.10, 9), ("< 3% EV", -9, 0.03))
+        for x in legs:
+            c = leg_clv(x) if (x.get("tip_ts") and time.time() >= x["tip_ts"]) else None
+            dec = _am_to_dec(x.get("price")) if x.get("price") is not None else 1.909
+            pnl = (dec - 1) if x.get("result") == "hit" else (-1.0 if x.get("result") == "miss" else 0.0)
+            ev = x.get("ev") or 0.0
+            b = next(n for n, lo, hi in buckets if lo <= ev < hi)
+            d = tot.setdefault(b, {"n": 0, "w": 0, "l": 0, "pnl": 0.0, "clv": [], "beat": 0})
+            d["n"] += 1
+            d["w"] += x.get("result") == "hit"
+            d["l"] += x.get("result") == "miss"
+            d["pnl"] += pnl
+            if c:
+                d["clv"].append(c["clv"])
+                d["beat"] += c["clv"] > 0
+        allb = {"n": sum(v["n"] for v in tot.values()), "w": sum(v["w"] for v in tot.values()),
+                "l": sum(v["l"] for v in tot.values()), "pnl": sum(v["pnl"] for v in tot.values()),
+                "clv": [c for v in tot.values() for c in v["clv"]], "beat": sum(v["beat"] for v in tot.values())}
+        for name, d in [("All picks", allb)] + [(n, tot[n]) for n, _, _ in buckets if n in tot]:
+            graded = d["w"] + d["l"]
+            roi = d["pnl"] / graded * 100 if graded else None
+            clv = sum(d["clv"]) / len(d["clv"]) * 100 if d["clv"] else None
+            rows_.append(f'<div class="mv-r"><span><b>{esc(name)}</b> · {d["n"]}</span>'
+                         f'<span>{d["w"]}-{d["l"]}</span>'
+                         f'<span class="{"pos" if (roi or 0) > 0 else "neg" if roi is not None else ""}">'
+                         f'{"—" if roi is None else f"{roi:+.1f}% ROI"}</span>'
+                         f'<span class="{"pos" if (clv or 0) > 0 else "neg" if clv is not None else ""}">'
+                         f'{"—" if clv is None else f"{clv:+.1f} pp CLV ({d["beat"]}/{len(d["clv"])})"}</span></div>')
+        H('<div class="ptab"><div class="mv-r head"><span>Bucket · picks</span><span>W-L</span><span>ROI</span>'
+          f'<span>CLV (beat close)</span></div>{"".join(rows_)}</div>'
+          '<div class="pt-note">ROI is per 1-unit stake at the logged price. CLV = the closing line\'s no-vig '
+          'chance of your side at your line minus the market\'s chance when you logged it (+ = you beat the close). '
+          'The close is the last line this app saved before tip-off. Open the game (or tap 📸) close to tip for an '
+          'accurate close. Beating the close over 100+ picks is the best sign the edge is real.</div>')
+
+
+def market_vs_pp(r: dict, m: str, book: dict, dfs_line, be_pp: float) -> dict | None:
+    """Pure market edge on a PrizePicks standard line: the sportsbook's no-vig price (ESPN, or The Odds API
+    consensus) moved onto the PP line with the player's simulated distribution, against the slip break-even.
+    'agree' = the projection model picks the same side and also clears the break-even."""
+    if not dfs_line:
+        return None
+    bk = book.get((f"id:{r['Id']}", m)) or book.get((norm_name(r["Player"]), m))
+    if not bk or len(bk) < 4 or bk[1] in linesmod.DFS_SOURCES or bk[2] is None or bk[3] is None:
+        return None
+    do, du = _am_to_dec(bk[2]), _am_to_dec(bk[3])
+    if not do or not du:
+        return None
+    q_over = (1 / do) / (1 / do + 1 / du)
+    hist = r.get(f"V10_{m}") or []
+    pp_line = float(dfs_line[0])
+    try:
+        p_more = simmod.market_p_over(lg.kind, m, hist, float(bk[0]), q_over, pp_line)
+    except Exception:
+        return None
+    side, p_side = ("More", p_more) if p_more >= 0.5 else ("Less", 1 - p_more)
+    ev = p_side / be_pp - 1
+    p_model_more = decide.prop_p_over(lg.kind, m, r[f"P_{m}"], hist, pp_line)
+    p_model_side = p_model_more if side == "More" else 1 - p_model_more
+    return {"side": side, "p": p_side, "ev": ev, "pp_line": pp_line, "book_line": float(bk[0]),
+            "edge": ev > 0, "agree": ev > 0 and p_model_side > be_pp}
+
+
 def build_recs(g: dict, df, book: dict, dfs: dict, m: str, label: str, tier: int, use_pp: bool) -> list[dict]:
     """Pick-list rows for one game: line (sportsbook / PrizePicks / implied), BET/PASS with the implied-line and
     EV guards, EV%, the line's source and price, and the minutes / hit-rate / B2B / spread context strip."""
@@ -2027,6 +2160,7 @@ def build_recs(g: dict, df, book: dict, dfs: dict, m: str, label: str, tier: int
             p_mkt = 0.5
         p_hit = None if p_model is None else MODEL_W * p_model + (1 - MODEL_W) * p_mkt
         info["p_model"], info["p_mkt"], info["p_cal"] = p_model, p_mkt, p_hit
+        info["price_am"] = price
         info["ev"] = (p_hit * dec - 1) if p_hit is not None and dec else None
         hist_ = r.get(f"V10_{m}") or []
         sd_ = float(np.std(hist_)) if len(hist_) >= 4 else 0.0
@@ -2049,6 +2183,7 @@ def build_recs(g: dict, df, book: dict, dfs: dict, m: str, label: str, tier: int
         else:
             info["price_txt"] = "Implied"
         info["dfs_line"] = dfs_line[0] if dfs_line else None
+        info["mkt_edge"] = market_vs_pp(r, m, book, dfs_line, be_pp)
         hist = r.get(f"V10_{m}") or []
         hits = sum((x > info["line"]) if over else (x < info["line"]) for x in hist)
         ctx = []
@@ -2163,7 +2298,11 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
     rank = {"BET": 0, "PASS": 1, "NO LINE": 2}
     if all_mode:  # best expected value first, real lines only
         recs = [r for r in recs if r["_info"]["posted"]]
-        recs.sort(key=lambda r: (rank.get(r["_info"]["verdict"]["verdict"], 3), -(r["_info"].get("ev") or -9)))
+        def _score(r):
+            me = r["_info"].get("mkt_edge") or {}
+            return max(r["_info"].get("ev") or -9, me.get("ev", -9) if me.get("edge") else -9)
+        recs.sort(key=lambda r: (rank.get(r["_info"]["verdict"]["verdict"], 3) if not (r["_info"].get("mkt_edge") or {}).get("edge") else 0,
+                                 -_score(r)))
         recs = recs[:ALL_TOP]
         for r in recs:
             r["_all"] = True
@@ -2210,6 +2349,7 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
     H(report.report(SPORT_NAME.get(sport, sport), r, m, mlabels[m], kind, r["_info"], r["_conf"],
                     verdict_html(r["_info"]["verdict"]), alt_drawer(r["_info"], mlabels[m]),
                     news_html(newsmod.for_player(arts, r["Id"], r["Player"]))))
+    track_pick_button(r, m, mlabels[m], g)
     H(movement_card(g["id"], r["Id"], r["Player"], m, mlabels[m], books_by_g.get(g["id"], {})))
     try:
         H(pbp_card(g, r["Id"], r["Player"], r["Team"], m))
@@ -2218,6 +2358,7 @@ def props_fragment(games: list[dict], slate: dict, inj: list[dict]) -> None:
     if not all_mode:
         H(movers_card(g["id"], mlabels, {**{f"id:{x['Id']}": x["Player"] for x in all_players},
                                           **{norm_name(x["Player"]): x["Player"] for x in all_players}}))
+    clv_panel(chosen)
 
 
 def render_injuries(games: list[dict], inj: list[dict]) -> None:

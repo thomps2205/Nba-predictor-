@@ -28,6 +28,9 @@ MIN_AVG = {"football": {"PASS": 60, "RUSH": 12, "REC": 12, "RECS": 1.2}, "hockey
 FOOTBALL_POS = {"QB": 3, "RB": 5, "FB": 1, "WR": 7, "TE": 4}
 HEADSHOT = "https://a.espncdn.com/i/headshots/{league}/players/full/{id}.png"
 MAX_MIN = {"NBA": 40.0, "NCAAB": 38.0}
+TEAM_MIN = {"NBA": 240.0, "NCAAB": 200.0}   # regulation team minutes per game
+MIN_SHARE = 1.0    # share of those the listed rotation plays
+PTS_SHARE = 1.0    # share of the team's projected points the listed rotation can score
 
 
 def candidates(lg: League, team_id: str) -> list[dict]:
@@ -218,18 +221,42 @@ def _basketball(lg, players, tp, op, base, proj, is_b2b, q_sit, common) -> list[
         pts_f = op["pa"] / base["pts"]
     pts_f = max(0.85, min(1.15, pts_f))
     cap = MAX_MIN.get(lg.key, 40.0)
-    rows = []
+    # 1) minutes: hand out the injured players' minutes, then hold the team to its real minute budget. Each
+    # player's average only counts games he played, so the rotation's averages already add to more than the
+    # game's minutes; without this cap every projection ran ~12% hot.
+    plan = []
     for a, l10, status, cls, avg_min, avail, sit in active:
         pm = min(avg_min + lost["MIN"] * avg_min / denom, max(avg_min, cap))
         if is_b2b:
             pm *= 0.96
+        plan.append([a, l10, status, cls, avg_min, avail, sit, pm])
+    budget = TEAM_MIN.get(lg.key, 240.0) * MIN_SHARE
+    expected = sum(x[7] * (1 - x[6]) for x in plan) or 1.0
+    min_scale = min(1.0, budget / expected)
+    for x in plan:
+        x[7] *= min_scale
+    # 2) per-minute rates -> raw projections
+    raw = []
+    for a, l10, status, cls, avg_min, avail, sit, pm in plan:
         wmin = _wavg([r["MIN"] for r in l10]) or 1.0
         rate = {k: _wavg([r[k] for r in l10]) / wmin for k in ("PTS", "REB", "AST")}
         p = {"PTS": rate["PTS"] * pm * pace_f * pts_f * usg["PTS"] * (0.98 if is_b2b else 1.0),
              "REB": rate["REB"] * pm * pace_f * usg["REB"],
              "AST": rate["AST"] * pm * pace_f * usg["AST"]}
+        raw.append((a, l10, status, cls, avg_min, avail, sit, pm, rate, p))
+    # 3) anchor: the players' points can't add up to more than the team's projected score
+    team_pts = proj.get("pts_home") if common.get("Home") else proj.get("pts_away")
+    pts_sum = sum(x[9]["PTS"] * (1 - x[6]) for x in raw)
+    pts_scale = min(1.0, (team_pts * PTS_SHARE) / pts_sum) if team_pts and pts_sum > 0 else 1.0
+    rows = []
+    for a, l10, status, cls, avg_min, avail, sit, pm, rate, p in raw:
+        p = {**p, "PTS": p["PTS"] * pts_scale}
         row = _base_row(lg, a, status, cls, common)
         row["Info"] = f"{pm:.0f} min proj"
+        row["DBG"] = {"avg_min": avg_min, "proj_min": pm, "lost_min": lost["MIN"], "rate_pts": rate["PTS"],
+                      "min_scale": min_scale, "pts_scale": pts_scale,
+                      "l10_pts": float(np.mean([r["PTS"] for r in l10])), "pace_f": pace_f, "pts_f": pts_f,
+                      "usg_pts": usg["PTS"], "b2b": is_b2b, "n_l10": len(l10)}
         # opponent defense factor per market (implied market line); ESPN has no REB/AST allowed -> neutral
         avg = {k: float(np.mean([r[k] for r in l10])) for k in ("PTS", "REB", "AST")}
         tot = sum(avg.values()) or 1.0

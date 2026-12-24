@@ -240,9 +240,9 @@ def espn_props(lg: League, event_id: str) -> dict:
 
 DFS_SOURCES = ("PrizePicks", "Underdog")
 # PrizePicks per-leg break-even by slip type (payouts: 2-pick Power 3x, 3-pick Power 6x, 4-pick Power 10x,
-# 5-pick Flex 10x/2x/0.4x, 6-pick Flex 25x/2x/0.4x)
+# 5-pick Power 20x, 6-pick Power 37.5x, 5-pick Flex 10x/2x/0.4x, 6-pick Flex 25x/2x/0.4x)
 PP_SLIPS = {"5-pick Flex": 0.5425, "6-pick Flex": 0.5421, "2-pick Power": 0.5774, "3-pick Power": 0.5503,
-            "4-pick Power": 0.5623}
+            "4-pick Power": 0.5623, "5-pick Power": 0.5493, "6-pick Power": 0.5466}  # Power: payout^(-1/legs)
 
 
 def _fuzzy(book: dict, name: str, m: str, sources=None):

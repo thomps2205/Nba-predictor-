@@ -130,7 +130,10 @@ letter-spacing:.04em}
 .pk .nm small{color:var(--muted);font-weight:600;font-size:.66rem;margin-left:6px}
 .pk .rec .pj{color:var(--muted);font-weight:600}
 .pk .rec2{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:3px}
-.pk .rec2 .srcchip{margin-left:0}
+.pk .rec2 .mkchip{font-size:.6rem;font-weight:900;padding:1px 6px;border-radius:5px;background:#1e3a8a;color:#bfdbfe;
+white-space:nowrap}
+.mkchip.both{background:linear-gradient(90deg,#7c3aed,#16a34a);color:#fff}
+.srcchip{margin-left:0}
 .pk .ctx{color:var(--muted);font-size:.64rem;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pk .ed{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-family:inherit}
 .pk .ed .edv{font-size:.8rem;font-weight:800}
@@ -208,6 +211,11 @@ def pick_row(r: dict, m: str, label: str, info: dict, conf: int) -> str:
     price = info.get("price_txt") or ""
     dfs = info.get("dfs_line")
     dfs_txt = (f'<span class="srcchip pp">PP {dfs:g}</span>' if dfs is not None and not pp else "")
+    me = info.get("mkt_edge")
+    if me and me.get("edge"):
+        dfs_txt += (f'<span class="mkchip{" both" if me["agree"] else ""}">'
+                    f'{"🔥 Model+Market" if me["agree"] else "MKT"} {me["side"]} {me["pp_line"]:g} '
+                    f'{me["ev"] * 100:+.1f}%</span>')
     game = ""
     g = r.get("_game")
     if g and r.get("_all"):
